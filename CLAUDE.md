@@ -1,0 +1,84 @@
+# Ada LLM: agent instructions
+
+Loaded by Claude Code. `AGENTS.md` points here so opencode reads the same file.
+
+## What this is
+
+A portfolio project by Roko Grizelj: a production-style, data-grounded LLM
+service (Ada service) plus a fine-tuned small model (Ada-mini). It exists to
+prove AI engineering skills for AI Engineer roles.
+
+Roko's background: system engineer on OTT/IPTV platforms. Strong in Linux,
+Docker, Postgres, CI/CD and monitoring. Learning: RAG, evals, TypeScript,
+Kubernetes, fine-tuning. Explain new AI concepts briefly when they first
+appear in the code.
+
+## Start of every session
+
+1. `git pull`
+2. Read `docs/STATUS.md`, then the current phase in `docs/PLAN.md`.
+3. Work only on the current phase unless asked otherwise.
+
+## End of every session
+
+1. Update `docs/STATUS.md`: what was done, the next step, open decisions.
+2. Run `make lint test`.
+3. Do not commit or push unless Roko asks in that message. He works on two
+   laptops, so remind him to push when the session ends with uncommitted work.
+
+## Rules
+
+- Everything in the repo is in English.
+- Never use em dashes or en dashes in any text. Use a hyphen, colon or comma.
+- Keep documents lean: short sentences, bullets, tables, commands. No filler.
+- No hardcoded operational values in scripts. Use arguments, environment
+  variables and prompts.
+- Secrets live only in `.env`, which is ignored by git. Keep `.env.example`
+  in sync, with placeholders only.
+- Never copy data, code, hostnames, IPs or customer names from any employer
+  system into this repo. Public or synthetic data only.
+- Datasets, model weights and generated artifacts are never committed. Commit
+  the script that fetches or builds them.
+- The repo is private now and goes public in Phase 8. Write every file and
+  commit message as if it were already public.
+- Before writing provider or SDK code, read the current official docs. Model
+  ids, prices and SDK versions change fast. Do not rely on memory.
+- A feature is done when it has a test and, from Phase 2 on, an eval that
+  would catch its regression.
+- Report results as they are. A failing test or a worse eval score is stated
+  with the output.
+
+## Layout
+
+```
+src/ada_llm/        application package
+  api/              FastAPI routers
+  config.py         settings (env prefix ADA_)
+  db.py             database access
+tests/              pytest. Integration tests use the marker `integration`
+db/init/            SQL run on first database start
+scripts/            bootstrap and operational scripts
+docs/PLAN.md        phases, decisions, requirement map
+docs/RESEARCH.md    findings and sources
+docs/STATUS.md      current state and session log
+compose.yaml        local stack
+```
+
+## Commands
+
+```bash
+scripts/bootstrap.sh   # first run on a new machine
+make up                # start the database
+make dev               # run the API with reload on port 8000
+make test              # unit tests
+make test-int          # integration tests, needs `make up`
+make lint              # ruff check and format check
+make fmt               # ruff fix and format
+make down              # stop the stack
+```
+
+## Related
+
+- `Hercegman/ada`: a separate voice and text assistant that delegates work to
+  Claude Code workers. Later it can use Ada LLM through the gateway or MCP.
+  Do not merge the two repos.

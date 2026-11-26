@@ -1,0 +1,34 @@
+name: ada-llm
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: ${ADA_DB_USER:?run scripts/bootstrap.sh first}
+      POSTGRES_PASSWORD: ${ADA_DB_PASSWORD:?run scripts/bootstrap.sh first}
+      POSTGRES_DB: ${ADA_DB_NAME:?run scripts/bootstrap.sh first}
+    ports:
+      - "127.0.0.1:${ADA_DB_PORT:-5433}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: ["app"]
+    build: .
+    environment:
+      ADA_ENV: ${ADA_ENV:-dev}
+      ADA_DATABASE_URL: postgresql://${ADA_DB_USER}:${ADA_DB_PASSWORD}@db:5432/${ADA_DB_NAME}
+    ports:
+      - "127.0.0.1:${ADA_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
