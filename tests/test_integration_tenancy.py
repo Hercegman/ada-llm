@@ -15,7 +15,7 @@ from ada_llm import auth
 from ada_llm.api import chat as chat_api
 from ada_llm.api import search as search_api
 from ada_llm.api.deps import request_dsn, tenant_connection
-from ada_llm.chat.cache import MemoryCache
+from ada_llm.chat.cache import MemoryCache, NoCache
 from ada_llm.config import get_settings
 from ada_llm.ingest.pipeline import ingest
 from ada_llm.ingest.store import Source, find_tenant
@@ -85,8 +85,8 @@ def app_client(tenant: str, llm: FakeLLM | None = None, cache=None) -> TestClien
     app.dependency_overrides[search_api.reranker] = OverlapReranker
     app.dependency_overrides[search_api.config] = lambda: SEARCH
     app.dependency_overrides[chat_api.chat_model] = lambda: llm or FakeLLM(["Nothing [1]."])
-    if cache is not None:
-        app.dependency_overrides[chat_api.response_cache] = lambda: cache
+    # Never the real Redis: its client is tied to one event loop, tests use many.
+    app.dependency_overrides[chat_api.response_cache] = lambda: cache or NoCache()
     return TestClient(app, headers=api_key_header(tenant))
 
 

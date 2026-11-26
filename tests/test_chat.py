@@ -89,6 +89,9 @@ def test_refusal_is_recognised():
     assert verdict.refused
     assert verdict.grounded
     assert verdict.cited == []
+    padded = check(f"{REFUSAL} [1] describes a different show, so it does not match.")
+    assert padded.refused
+    assert padded.cited == []
 
 
 def test_output_problems():

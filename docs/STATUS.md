@@ -10,15 +10,15 @@ Nothing after Phase 1 is committed yet. Everything below is in the working tree.
 |---|---|---|
 | 2 Retrieval | done | `docs/EVALS.md`: hybrid + rerank nDCG@10 0.868 |
 | 3 Chat API | done | Live cited answer from the local model. 45 of 45 injection cases defended |
-| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Generation eval running. CI eval gate written, never run on GitHub |
+| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Generation eval run once: the local model fails the gate by refusing too much. CI eval gate written, never run on GitHub |
 | 5 MCP, agent | done | Claude Code answered through the three tools. Agent loop tested with a scripted model only |
 | 6 Ada-mini | prepared | Dataset builder and notebook written. Nothing trained |
-| 7 BFF, tenancy | done | 63 BFF tests, live login and chat through the BFF, row-level security and red-team tests |
+| 7 BFF, tenancy | done | 63 BFF tests, live login and chat through the BFF in Compose, new chat UI checked in a browser, row-level security and red-team tests |
 | 8 Kubernetes, ship | in progress | Manifests and scripts written, not yet run on kind. Upload endpoint done |
 
 Next steps, in order:
 
-1. Read the generation eval result, set thresholds from it, write it into `docs/EVALS.md`.
+1. Run the full prompt A/B: `python -m ada_llm.evals.generation --prompts v1,v2`, write the verdict into `docs/EVALS.md`, and make the winner the default.
 2. Run `scripts/k8s_up.sh` and `scripts/k8s_demo.sh` on kind and fix what breaks.
 3. Embed `head` and `s600` and add the chunking comparison (about one hour of CPU).
 4. Commit and push, then watch both CI workflows.

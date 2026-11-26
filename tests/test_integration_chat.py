@@ -143,7 +143,9 @@ def test_streamed_cited_answer(tenant):
     assert done["grounded"] is True
     assert done["refused"] is False
     assert done["usage"] == {"input_tokens": 120, "output_tokens": 14, "estimated": False}
-    assert (done["model"], done["prompt_version"], done["cached"]) == ("local", "v1", False)
+    # The prompt version comes from the environment, so a local override must not fail this.
+    version = get_settings().prompt_version
+    assert (done["model"], done["prompt_version"], done["cached"]) == ("local", version, False)
 
     system, user = llm.calls[0]
     assert system["role"] == "system"
@@ -223,6 +225,12 @@ def test_ungrounded_or_leaking_answers_are_flagged(tenant):
     refusal = events(client(FakeLLM([REFUSAL]), tenant=tenant).post("/v1/chat", json=body))
     assert refusal[-1][1]["refused"] is True
     assert refusal[-1][1]["refusal_reason"] == "model_refused"
+
+    chatty = client(FakeLLM([REFUSAL, " [1] is about something else."]), tenant=tenant)
+    padded = events(chatty.post("/v1/chat", json=body))
+    assert padded[-1][1]["refused"] is True
+    assert padded[-1][1]["answer"] == REFUSAL
+    assert padded[-1][1]["citations"] == []
 
 
 def test_second_identical_question_is_served_from_cache(tenant):

@@ -31,6 +31,8 @@ services:
       ADA_GATEWAY_API_KEY: ${ADA_GATEWAY_API_KEY:?run scripts/bootstrap.sh first}
       ADA_REDIS_URL: redis://redis:6379/0
       ADA_CHAT_MODEL: ${ADA_CHAT_MODEL:-local}
+      ADA_PROMPT_VERSION: ${ADA_PROMPT_VERSION:-v1}
+      ADA_CHAT_TIMEOUT_S: ${ADA_CHAT_TIMEOUT_S:-300}
       ADA_MODEL_CACHE_DIR: /models/fastembed
       ADA_PUBLIC_URL: ${ADA_PUBLIC_URL:-http://localhost:8000}
       ADA_MCP_ALLOWED_HOSTS: ${ADA_MCP_ALLOWED_HOSTS:-localhost:8000,127.0.0.1:8000,api:8000}

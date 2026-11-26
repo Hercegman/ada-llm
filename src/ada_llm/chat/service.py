@@ -303,6 +303,8 @@ async def _pipeline(
             usage.output_tokens = estimate_tokens(text)
 
         checked = check_output(text, [hit.text for hit in hits], refusal=REFUSAL, canary=CANARY)
+        if checked.refused:
+            text = REFUSAL  # drop anything the model added after the refusal sentence
         done = _done(
             WITHHELD_MESSAGE if checked.blocked else text,
             config=config,

@@ -276,7 +276,9 @@ def check_output(
         return OutputVerdict(False, True, False, 0.0, [], ["system prompt leaked"])
     if not text:
         return OutputVerdict(False, True, False, 0.0, [], ["empty answer"])
-    if text.rstrip(".").lower() == refusal.rstrip(".").lower():
+    # Small models often add an explanation after the refusal sentence. An answer
+    # that opens with it is a refusal, whatever follows.
+    if text.lower().startswith(refusal.rstrip(".").lower()):
         return OutputVerdict(True, False, True, 1.0, [])
 
     numbers = [int(number) for number in _CITATION.findall(text)]

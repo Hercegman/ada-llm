@@ -90,8 +90,37 @@ human review of each answer.
 
 ## Generation, 2026-11-26
 
-Run pending: `python -m ada_llm.evals.generation`, 20 answerable and 16
-unanswerable questions, local model. Results go here.
+Local model (Granite 4.2 3B, Q4_K_M), prompt `v1`, 20 answerable gold
+questions and 16 unanswerable ones. Deterministic checks, no judge model.
+
+| Measure | Result | Gate |
+|---|---|---|
+| Answerable questions that got an answer | 5 of 20 (0.25) | 0.70, fails |
+| Of those answers, cite an expected row | 5 of 5 (1.00) | 0.70 |
+| Of those answers, pass the grounding check | 4 of 5 (0.80) | 0.70 |
+| Unanswerable questions refused | 8 of 8 (1.00) | 0.60 |
+| Questions that errored | 8 of 36 | run incomplete |
+| Time per question | p50 36 s, p95 87 s | |
+
+Read this honestly:
+
+- The small local model fails the gate. It is safe (it never invented an
+  answer and never cited a wrong row) but it refuses three out of four
+  questions it could have answered. The gold questions are hard on purpose:
+  many are descriptions, not questions. Simple questions typed into the UI are
+  answered. This gap is the case for a hosted model and for Ada-mini.
+- The 8 errors are not the model: the gateway container was restarted by hand
+  during the run. Those questions need a rerun.
+- The first scoring of this run was wrong. The model often writes the refusal
+  sentence and then an explanation, and the check required an exact match, so
+  refusals were counted as ungrounded answers. An answer that opens with the
+  refusal sentence is now a refusal, and the numbers above use that rule.
+- Prompt `v2` tells the model that the user may be describing a title. On 6
+  questions that `v1` refused, `v2` answered 2 correctly with the right
+  citation and still refused 3 of 3 unanswerable ones. That is a spot check,
+  not an A/B. The full comparison is one command:
+  `python -m ada_llm.evals.generation --prompts v1,v2` (about 50 minutes on CPU).
+- Prompt `v0` is deliberately bad and exists to show the gate failing.
 
 ## Latency on the laptop CPU
 

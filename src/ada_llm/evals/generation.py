@@ -98,7 +98,10 @@ def summarise(model: str, prompt: str, rows: list[dict], prices: dict) -> Summar
         if {c["source_id"] for c in row["done"]["citations"]} & set(row["expected"])
     ]
     grounded = [row for row in answered if row["done"]["grounded"] and not row["done"]["blocked"]]
-    refused = [row for row in unanswerable if row["done"] and row["done"]["refused"]]
+    # A question that errored is left out of the rates and counted in `errors`.
+    answerable = [row for row in answerable if row["done"]]
+    unanswerable = [row for row in unanswerable if row["done"]]
+    refused = [row for row in unanswerable if row["done"]["refused"]]
     seconds = [row["seconds"] for row in rows]
     tokens_in = sum(row["done"]["usage"]["input_tokens"] for row in rows if row["done"])
     tokens_out = sum(row["done"]["usage"]["output_tokens"] for row in rows if row["done"])
@@ -193,15 +196,15 @@ def render(summaries: list[Summary], thresholds: dict) -> str:
         "- Scores are deterministic checks, not a judge model.",
         "",
         "| Model | Prompt | Answered | Cites expected | Grounded | Refusal accuracy "
-        "| p50 s | p95 s | Tokens in | Tokens out | Cost USD | Gate |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Errors | p50 s | p95 s | Tokens in | Tokens out | Cost USD | Gate |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for item in summaries:
         gate = "FAIL" if failures(item, thresholds) else "pass"
         lines.append(
             f"| {item.model} | {item.prompt} | {item.answered_rate:.2f} "
             f"| {item.cites_expected_rate:.2f} | {item.grounded_rate:.2f} "
-            f"| {item.refusal_accuracy:.2f} | {item.p50_s:.1f} | {item.p95_s:.1f} "
+            f"| {item.refusal_accuracy:.2f} | {item.errors} | {item.p50_s:.1f} | {item.p95_s:.1f} "
             f"| {item.input_tokens} | {item.output_tokens} | {item.cost_usd:.4f} | {gate} |"
         )
     lines.append("")
@@ -246,7 +249,10 @@ async def _run(args: argparse.Namespace) -> int:
     )
     print(report)
     failed = any(failures(summary, thresholds) for summary in summaries)
-    return 1 if failed and args.strict else 0
+    errored = sum(summary.errors for summary in summaries)
+    if errored:
+        print(f"{errored} questions errored. The run is incomplete.", file=sys.stderr)
+    return 1 if (failed or errored) and args.strict else 0
 
 
 def main(argv: list[str] | None = None) -> int:
