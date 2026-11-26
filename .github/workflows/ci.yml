@@ -28,7 +28,6 @@ jobs:
       # Restricted request role, so the row-level security tests run for real.
       ADA_APP_DB_PASSWORD: ci-only-app
       ADA_APP_DATABASE_URL: postgresql://ada_app:ci-only-app@localhost:5432/ada
-      OTEL_SDK_DISABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

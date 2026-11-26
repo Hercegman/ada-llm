@@ -3,24 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ada</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Ada · catalogue desk</title>
     <link rel="stylesheet" href="app.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
-    <header>
-      <h1>Ada</h1>
-      <div id="session" hidden>
-        <span id="who"></span>
-        <button id="logout" type="button" class="quiet">Log out</button>
-      </div>
-    </header>
-
-    <main>
-      <form id="login-form" hidden>
-        <h2>Log in</h2>
-        <label>
-          Username
+    <!-- Login -->
+    <main id="login" class="login" hidden>
+      <section class="login-mark" aria-hidden="true">
+        <p class="wordmark">ADA</p>
+        <p class="login-line">
+          Answers from your catalogue.<br />Every claim cited, or no answer at
+          all.
+        </p>
+      </section>
+      <form id="login-form" class="login-form">
+        <h1>Sign in</h1>
+        <label class="field">
+          <span>Username</span>
           <input
             id="username"
             name="username"
@@ -28,8 +29,8 @@
             required
           />
         </label>
-        <label>
-          Password
+        <label class="field">
+          <span>Password</span>
           <input
             id="password"
             name="password"
@@ -38,38 +39,89 @@
             required
           />
         </label>
-        <button type="submit">Log in</button>
-        <p id="login-error" class="notice error" role="alert" hidden></p>
+        <button type="submit" class="primary">
+          Sign in <span aria-hidden="true">→</span>
+        </button>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
       </form>
-
-      <section id="chat" hidden>
-        <form id="chat-form">
-          <label for="question">Question</label>
-          <textarea
-            id="question"
-            name="question"
-            rows="3"
-            maxlength="1000"
-            required
-            placeholder="Ask about the catalogue"
-          ></textarea>
-          <div class="actions">
-            <button id="ask" type="submit">Ask</button>
-            <button id="stop" type="button" class="quiet" disabled>Stop</button>
-          </div>
-        </form>
-
-        <article id="result" hidden>
-          <ul id="badges" class="badges" aria-label="Answer status"></ul>
-          <p id="notice" class="notice" role="status" hidden></p>
-          <p id="answer" aria-live="polite"></p>
-          <section id="sources" hidden>
-            <h2 id="sources-title">Sources</h2>
-            <ol id="sources-list"></ol>
-          </section>
-          <p id="meta" class="meta"></p>
-        </article>
-      </section>
     </main>
+
+    <!-- Desk -->
+    <div id="desk" class="desk" hidden>
+      <header class="bar">
+        <p class="brand">ADA<span class="brand-sub">catalogue desk</span></p>
+        <p class="bar-tenant">
+          <span class="label">Tenant</span><span id="tenant"></span>
+        </p>
+        <label class="bar-model">
+          <span class="label">Model</span>
+          <select id="model">
+            <option value="">default</option>
+            <option value="local">local</option>
+            <option value="api">hosted</option>
+          </select>
+        </label>
+        <div class="bar-user">
+          <span id="who"></span>
+          <button id="clear" type="button" class="link">Clear</button>
+          <button id="logout" type="button" class="link">Sign out</button>
+        </div>
+      </header>
+
+      <div class="work">
+        <section class="thread-pane" aria-label="Conversation">
+          <div id="thread" class="thread">
+            <div id="empty" class="empty">
+              <h1>Ask the catalogue.</h1>
+              <p>
+                Ada answers only from the rows it finds, and shows them next to
+                the answer. Each question stands on its own.
+              </p>
+              <ul
+                id="examples"
+                class="examples"
+                aria-label="Example questions"
+              ></ul>
+            </div>
+          </div>
+
+          <form id="composer" class="composer">
+            <label for="question" class="visually-hidden">Question</label>
+            <textarea
+              id="question"
+              name="question"
+              rows="1"
+              maxlength="1000"
+              required
+              placeholder="Which series is about…"
+            ></textarea>
+            <div class="composer-row">
+              <p class="hint">
+                <kbd>Enter</kbd> send <kbd>Shift</kbd>+<kbd>Enter</kbd> new line
+                <kbd>Esc</kbd> stop
+              </p>
+              <span id="count" class="count">0 / 1000</span>
+              <button id="send" type="submit" class="primary">
+                Ask <span aria-hidden="true">→</span>
+              </button>
+              <button id="stop" type="button" class="primary stop" hidden>
+                Stop
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside class="rail" aria-label="Sources">
+          <h2 class="rail-title">
+            <span id="rail-heading">Sources</span><span id="rail-count"></span>
+          </h2>
+          <p id="rail-empty" class="rail-empty">
+            The catalogue rows behind an answer appear here. Rows the answer
+            cites are marked.
+          </p>
+          <ol id="rail-list" class="rail-list"></ol>
+        </aside>
+      </div>
+    </div>
   </body>
 </html>
