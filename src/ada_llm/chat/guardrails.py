@@ -245,6 +245,13 @@ _STOP = frozenset(
     "after before into about over under then than also not no has have had will would can "
     "could film movie series show story".split()
 )
+# Words an answer uses to talk about the sources themselves, as in "The description
+# matches source [1], which is Heat". They say nothing about the catalogue, so they
+# must not count against the sentence. What is left ("heat") still has to be in the source.
+_META = frozenset(
+    "source sources description described describes matches match matching question "
+    "asks asked user title titled called named catalogue entry listed according".split()
+)
 
 
 @dataclass
@@ -258,7 +265,11 @@ class OutputVerdict:
 
 
 def _content_words(text: str) -> set[str]:
-    return {word for word in _WORD.findall(text.lower()) if len(word) > 2 and word not in _STOP}
+    return {
+        word
+        for word in _WORD.findall(text.lower())
+        if len(word) > 2 and word not in _STOP and word not in _META
+    }
 
 
 def check_output(
@@ -268,7 +279,9 @@ def check_output(
 
     The support score is lexical: a cited sentence counts as backed when enough of its
     content words appear in the cited source. It catches citations glued onto invented
-    text. It cannot judge meaning. That is the job of the LLM judge in the eval suite.
+    text and a title that is not the cited one. It cannot judge meaning: that needs a
+    judge model. A sentence left with no content words is not scored either way, and
+    a sentence without a citation is checked against the sources cited just before it.
     """
     text = answer.strip()
     problems: list[str] = []
@@ -290,8 +303,13 @@ def check_output(
         problems.append("no citation")
 
     backed = total = 0
+    refs: list[int] = []
     for sentence in _SENTENCE.split(text):
-        refs = [int(n) for n in _CITATION.findall(sentence) if 1 <= int(n) <= len(sources)]
+        own = [int(n) for n in _CITATION.findall(sentence) if 1 <= int(n) <= len(sources)]
+        # A sentence without its own citation continues the one before it, so it is
+        # checked against the same sources. Otherwise "It matches [1]." followed by
+        # invented detail would pass unchecked.
+        refs = own or refs
         words = _content_words(_CITATION.sub("", sentence))
         if not refs or not words:
             continue

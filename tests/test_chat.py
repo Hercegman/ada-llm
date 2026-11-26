@@ -84,6 +84,33 @@ def test_grounded_answer_passes_and_lists_citations_in_order():
     assert verdict.support == 1.0
 
 
+def test_a_sentence_that_only_names_the_cited_title_is_supported():
+    named = check("The description matches source [1], which is Iron Garden.")
+    assert named.grounded
+    assert named.support == 1.0
+    pointer = check("The series described matches source [2]. An accountant uncovers fraud [2].")
+    assert pointer.grounded
+    assert pointer.support == 1.0
+
+
+def test_uncited_follow_up_sentences_are_checked_against_the_last_citation():
+    honest = check("The description matches source [1]. A lonely robot grows roses on Mars.")
+    assert honest.grounded
+    assert honest.support == 1.0
+    invented = check("The description matches source [1]. A wizard defeats a dragon in Paris.")
+    assert not invented.grounded
+    assert invented.support == 0.0
+    # Text before the first citation has nothing to be checked against.
+    lead = check("Here is what I found. A robot grows roses on Mars [1].")
+    assert lead.grounded
+
+
+def test_naming_the_wrong_title_for_a_source_is_not_supported():
+    wrong = check("The description matches source [1], which is Tax Season.")
+    assert not wrong.grounded
+    assert wrong.support == 0.0
+
+
 def test_refusal_is_recognised():
     verdict = check(REFUSAL)
     assert verdict.refused

@@ -97,7 +97,7 @@ questions and 16 unanswerable ones. Deterministic checks, no judge model.
 |---|---|---|
 | Answerable questions that got an answer | 5 of 20 (0.25) | 0.70, fails |
 | Of those answers, cite an expected row | 5 of 5 (1.00) | 0.70 |
-| Of those answers, pass the grounding check | 4 of 5 (0.80) | 0.70 |
+| Of those answers, pass the grounding check | 5 of 5 (1.00), rescored | 0.70 |
 | Unanswerable questions refused | 8 of 8 (1.00) | 0.60 |
 | Questions that errored | 8 of 36 | run incomplete |
 | Time per question | p50 36 s, p95 87 s | |
@@ -115,12 +115,38 @@ Read this honestly:
   sentence and then an explanation, and the check required an exact match, so
   refusals were counted as ungrounded answers. An answer that opens with the
   refusal sentence is now a refusal, and the numbers above use that rule.
-- Prompt `v2` tells the model that the user may be describing a title. On 6
-  questions that `v1` refused, `v2` answered 2 correctly with the right
-  citation and still refused 3 of 3 unanswerable ones. That is a spot check,
-  not an A/B. The full comparison is one command:
-  `python -m ada_llm.evals.generation --prompts v1,v2` (about 50 minutes on CPU).
 - Prompt `v0` is deliberately bad and exists to show the gate failing.
+
+## Prompt A/B, 2026-11-26
+
+Same 36 questions, same local model, prompt `v1` against `v2`. `v2` tells the
+model that the user may be describing a title instead of asking a question.
+No errors in either run.
+
+| Measure | v1 | v2 |
+|---|---|---|
+| Answerable questions answered | 5 of 20 | 7 of 20 |
+| Answers that cite an expected row | 5 of 5 | 7 of 7 |
+| Answers that pass the grounding check | 5 of 5 | 7 of 7 |
+| Unanswerable questions refused | 16 of 16 | 16 of 16 |
+| Time per question, p50 | 48 s | 49 s |
+
+Verdict: no clear winner, `v1` stays the default.
+
+- `v2` answered two more questions and lost nothing on refusals or citations.
+  With 20 questions, two is inside the noise. It is a hint, not a result.
+- 13 of the 20 answerable questions were refused under both prompts. The
+  wording of the prompt is not the limit. The 3B model is.
+- The grounding numbers are rescored with a fixed check, not from a new run.
+  The first version marked 1 of 5 (`v1`) and 3 of 7 (`v2`) answers as
+  unsupported. All four were correct. Their first sentence only pointed at
+  the source ("The description matches source [1], which is ...") and shared
+  few words with it. The check now ignores words that talk about the sources
+  themselves, still requires a named title to be in the cited source, and
+  checks a sentence without a citation against the sources cited just before.
+- Neither prompt passes the gate with this model. The next comparison that
+  matters is model against model: hosted, and Ada-mini after fine-tuning.
+- This run was made while the UI was in use, so the times are upper bounds.
 
 ## Latency on the laptop CPU
 

@@ -18,7 +18,7 @@ Nothing after Phase 1 is committed yet. Everything below is in the working tree.
 
 Next steps, in order:
 
-1. Run the full prompt A/B: `python -m ada_llm.evals.generation --prompts v1,v2`, write the verdict into `docs/EVALS.md`, and make the winner the default.
+1. Rerun the 8 errored questions of the first generation run, or simply quote the A/B run, which had no errors.
 2. Run `scripts/k8s_up.sh` and `scripts/k8s_demo.sh` on kind and fix what breaks.
 3. Embed `head` and `s600` and add the chunking comparison (about one hour of CPU).
 4. Commit and push, then watch both CI workflows.
