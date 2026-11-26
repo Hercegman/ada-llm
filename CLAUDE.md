@@ -57,12 +57,16 @@ src/ada_llm/        application package
   api/              FastAPI routers
   config.py         settings (env prefix ADA_)
   db.py             database access
+  ingest/           catalogue schema, readers, validation, upserts
+  datasets/         public dataset fetchers and converters
+  migrations/       SQL migrations, applied in order by `make migrate`
 tests/              pytest. Integration tests use the marker `integration`
-db/init/            SQL run on first database start
+db/init/            SQL run on first database start (extensions only)
 scripts/            bootstrap and operational scripts
 docs/PLAN.md        phases, decisions, requirement map
 docs/RESEARCH.md    findings and sources
 docs/STATUS.md      current state and session log
+docs/DATA.md        fetch commands, catalogue CSV schema, licenses
 compose.yaml        local stack
 ```
 
@@ -77,6 +81,10 @@ make test-int          # integration tests, needs `make up`
 make lint              # ruff check and format check
 make fmt               # ruff fix and format
 make down              # stop the stack
+make migrate           # apply SQL migrations
+make sync              # start the scheduled sync service
+scripts/fetch_dataset.sh {tvmaze|cmu}   # build data/catalogue/*.csv
+uv run python -m ada_llm.ingest --help  # load, sync, backfill
 ```
 
 ## Related

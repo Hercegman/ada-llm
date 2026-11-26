@@ -111,7 +111,7 @@ Each phase ends with a tagged release and an entry in `docs/STATUS.md`.
 
 Done when: `scripts/bootstrap.sh` on a clean machine ends with green tests.
 
-### Phase 1: ingestion
+### Phase 1: ingestion (done 2026-11-26)
 
 - Pick the public dataset, write a download script. Data is never committed.
 - CSV and Google Sheets readers, schema validation with clear row-level errors.

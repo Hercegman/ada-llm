@@ -8,6 +8,23 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: ada
+          # Throwaway credential for the CI-only database.
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ada -d ada"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      ADA_DATABASE_URL: postgresql://ada:ci-only@localhost:5432/ada
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -17,3 +34,5 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - run: uv run python -m ada_llm.migrate
+      - run: uv run pytest -m integration

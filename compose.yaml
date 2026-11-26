@@ -30,5 +30,20 @@ services:
       db:
         condition: service_healthy
 
+  # Scheduled job: reloads every registered catalogue source on an interval.
+  sync:
+    profiles: ["sync"]
+    build: .
+    command: ["python", "-m", "ada_llm.ingest", "sync", "--interval-s", "${ADA_SYNC_INTERVAL_S:-3600}"]
+    environment:
+      ADA_ENV: ${ADA_ENV:-dev}
+      ADA_DATABASE_URL: postgresql://${ADA_DB_USER}:${ADA_DB_PASSWORD}@db:5432/${ADA_DB_NAME}
+    volumes:
+      - ./data/catalogue:/app/data/catalogue:ro
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:

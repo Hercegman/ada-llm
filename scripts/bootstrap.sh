@@ -48,6 +48,8 @@ uv run pytest -q
 if [ "$use_docker" -eq 1 ]; then
   echo "Starting the database..."
   "${docker_cmd[@]}" compose up -d --wait db
+  echo "Applying migrations..."
+  uv run python -m ada_llm.migrate
   echo "Running integration tests..."
   uv run pytest -q -m integration
 fi
