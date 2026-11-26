@@ -41,6 +41,8 @@ appear in the code.
   the script that fetches or builds them.
 - The repo is private now and goes public in Phase 8. Write every file and
   commit message as if it were already public.
+- Commits use a personal identity, never an employer email. On a new clone,
+  check `git config user.email` before the first commit.
 - Before writing provider or SDK code, read the current official docs. Model
   ids, prices and SDK versions change fast. Do not rely on memory.
 - A feature is done when it has a test and, from Phase 2 on, an eval that
