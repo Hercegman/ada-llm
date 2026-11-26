@@ -52,6 +52,13 @@ def fetch_source(
     """Read the raw bytes of a source. Raises OSError or ValueError when it cannot."""
     if source.kind == "csv":
         return Path(source.location).read_bytes()
+    if source.kind == "upload":
+        # Uploaded files live in object storage. This path is used by `sync`.
+        import asyncio
+
+        from ada_llm.storage import make_store
+
+        return asyncio.run(make_store(settings).get(source.location))
     url = sheet_export_url(source.location, settings.sheets_export_url)
     body = get(url, user_agent=settings.dataset_user_agent)
     if body is None:

@@ -30,13 +30,39 @@ if [ "$use_docker" -eq 1 ]; then
   fi
 fi
 
+secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Replace every __GENERATED_*__ placeholder with its own random value.
+# The same placeholder gets the same value everywhere it appears.
+fill_secrets() {
+  local text="$1" token
+  for token in $(printf '%s' "$text" | grep -o '__GENERATED_[A-Z_]*__' | sort -u); do
+    text="${text//$token/$(secret)}"
+  done
+  printf '%s\n' "$text"
+}
+
 if [ ! -f .env ]; then
-  password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
-  sed "s/__GENERATED_BY_BOOTSTRAP__/${password}/g" .env.example > .env
+  fill_secrets "$(cat .env.example)" > .env
   chmod 600 .env
-  echo "Created .env with a generated database password."
+  echo "Created .env with generated secrets."
 else
-  echo ".env exists, left unchanged."
+  # Keep existing values. Add only the keys that newer versions introduced.
+  missing=""
+  while IFS= read -r line; do
+    case "$line" in
+      [A-Z]*=*)
+        key="${line%%=*}"
+        grep -q "^${key}=" .env || missing="${missing}${line}"$'\n'
+        ;;
+    esac
+  done < .env.example
+  if [ -n "$missing" ]; then
+    { echo; echo "# Added by bootstrap"; fill_secrets "${missing%$'\n'}"; } >> .env
+    echo ".env exists. Added new keys: $(printf '%s' "$missing" | cut -d= -f1 | tr '\n' ' ')"
+  else
+    echo ".env exists, left unchanged."
+  fi
 fi
 
 echo "Installing dependencies..."

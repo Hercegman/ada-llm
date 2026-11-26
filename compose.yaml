@@ -24,10 +24,129 @@ services:
     environment:
       ADA_ENV: ${ADA_ENV:-dev}
       ADA_DATABASE_URL: postgresql://${ADA_DB_USER}:${ADA_DB_PASSWORD}@db:5432/${ADA_DB_NAME}
+      # Request path: restricted role, row-level security applies.
+      ADA_APP_DATABASE_URL: postgresql://ada_app:${ADA_APP_DB_PASSWORD:?run scripts/bootstrap.sh first}@db:5432/${ADA_DB_NAME}
+      ADA_AUTH_REQUIRED: "true"
+      ADA_GATEWAY_URL: http://gateway:4000
+      ADA_GATEWAY_API_KEY: ${ADA_GATEWAY_API_KEY:?run scripts/bootstrap.sh first}
+      ADA_REDIS_URL: redis://redis:6379/0
+      ADA_CHAT_MODEL: ${ADA_CHAT_MODEL:-local}
+      ADA_MODEL_CACHE_DIR: /models/fastembed
+      ADA_PUBLIC_URL: ${ADA_PUBLIC_URL:-http://localhost:8000}
+      ADA_MCP_ALLOWED_HOSTS: ${ADA_MCP_ALLOWED_HOSTS:-localhost:8000,127.0.0.1:8000,api:8000}
+      ADA_OTLP_ENDPOINT: ${ADA_OTLP_ENDPOINT:-}
+      ADA_LANGFUSE_PUBLIC_KEY: ${ADA_LANGFUSE_PUBLIC_KEY:-}
+      ADA_LANGFUSE_SECRET_KEY: ${ADA_LANGFUSE_SECRET_KEY:-}
+    volumes:
+      # Embedding and reranker models, downloaded on first use.
+      - ./models/fastembed:/models/fastembed
     ports:
       - "127.0.0.1:${ADA_API_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 20
     depends_on:
       db:
+        condition: service_healthy
+
+  # Browser-facing service: login, tenant resolution, chat UI, SSE proxy.
+  # Configured by bff/.env and bff/users.json, written by scripts/demo_setup.sh.
+  bff:
+    profiles: ["app"]
+    build: ./bff
+    env_file:
+      - path: bff/.env
+        required: false
+    environment:
+      BFF_PORT: "3000"
+      ADA_API_URL: http://api:8000
+      BFF_USERS_FILE: /config/users.json
+    volumes:
+      - ./bff/users.json:/config/users.json:ro
+    ports:
+      - "127.0.0.1:${BFF_HOST_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Response cache.
+  redis:
+    profiles: ["llm"]
+    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${ADA_REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Local model server (llama.cpp, CPU). Pinned by digest: server-b12767.
+  # Reachable only from the gateway, on a network with no route to the internet.
+  llama:
+    profiles: ["llm"]
+    image: ghcr.io/ggml-org/llama.cpp@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe
+    command:
+      - "--model"
+      - "/models/${ADA_LOCAL_MODEL_FILE:?set ADA_LOCAL_MODEL_FILE in .env}"
+      - "--alias"
+      - "local"
+      - "--ctx-size"
+      - "${ADA_LOCAL_MODEL_CTX:-4096}"
+      - "--threads"
+      - "${ADA_LOCAL_MODEL_THREADS:-8}"
+      - "--parallel"
+      - "1"
+      - "--reasoning-budget"
+      - "0"
+    environment:
+      LLAMA_API_KEY: ${ADA_LLAMA_API_KEY:?run scripts/bootstrap.sh first}
+    volumes:
+      - ./models/gguf:/models:ro
+    networks: [models]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  # Model gateway (LiteLLM v1.111.0). Pinned by digest, never by a floating tag:
+  # two releases were compromised in 2026, see docs/RESEARCH.md.
+  gateway:
+    profiles: ["llm"]
+    image: ghcr.io/berriai/litellm@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${ADA_GATEWAY_API_KEY:?run scripts/bootstrap.sh first}
+      LLAMA_API_KEY: ${ADA_LLAMA_API_KEY:?run scripts/bootstrap.sh first}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LITELLM_TELEMETRY: "False"
+    volumes:
+      - ./gateway/config.yaml:/app/config.yaml:ro
+    ports:
+      - "127.0.0.1:${ADA_GATEWAY_PORT:-4000}:4000"
+    networks: [default, models]
+    healthcheck:
+      # The proxy needs about half a minute to start. Without this, "up" is not "ready".
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+    depends_on:
+      llama:
         condition: service_healthy
 
   # Scheduled job: reloads every registered catalogue source on an interval.
@@ -44,6 +163,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+networks:
+  # internal: containers on it cannot reach the internet.
+  models:
+    internal: true
 
 volumes:
   db-data:

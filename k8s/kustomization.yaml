@@ -1,0 +1,22 @@
+# Apply with: kubectl apply -k k8s/   (scripts/k8s_up.sh does it, after the secrets)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ada
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - llama.yaml
+  - gateway.yaml
+  - api.yaml
+  - bff.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: gateway-config
+    files:
+      - config.yaml=gateway-config.yaml
+  - name: ada-config
+    envs:
+      - config.env
+generatorOptions:
+  disableNameSuffixHash: true

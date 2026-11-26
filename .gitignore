@@ -20,3 +20,16 @@ artifacts/
 .idea/
 .vscode/
 .DS_Store
+
+# BFF build output
+bff/node_modules/
+bff/dist/
+bff/coverage/
+bff/.env
+bff/users.json
+
+# Local CLI tools (kind, kubectl)
+.tools/
+
+# Copied from gateway/config.yaml by scripts/k8s_up.sh
+k8s/gateway-config.yaml

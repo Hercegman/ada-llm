@@ -110,7 +110,8 @@ def _source(args: argparse.Namespace, settings: Settings) -> Source:
 async def _load(settings: Settings, args: argparse.Namespace) -> int:
     source = _source(args, settings)
     try:
-        data = fetch_source(source, settings)
+        # In a thread: fetching is blocking I/O (file, HTTP or object storage).
+        data = await asyncio.to_thread(fetch_source, source, settings)
     except FETCH_ERRORS as exc:
         print(f"Cannot read {source.location}: {exc}", file=sys.stderr)
         return 1
@@ -131,7 +132,8 @@ async def _sync_source(conn: psycopg.AsyncConnection, source: Source, settings: 
     """Reload one source. Any failure is logged as a run and reported, never raised."""
     started_at = datetime.now(UTC)
     try:
-        data = fetch_source(source, settings)
+        # In a thread: fetching is blocking I/O (file, HTTP or object storage).
+        data = await asyncio.to_thread(fetch_source, source, settings)
         outcome = await ingest(conn, source, data, max_delete_ratio=settings.prune_max_delete_ratio)
     except (*FETCH_ERRORS, psycopg.Error) as exc:
         print(f"{source.location}: FAILED: {exc}", file=sys.stderr)

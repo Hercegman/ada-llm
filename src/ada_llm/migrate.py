@@ -7,6 +7,7 @@ import sys
 from importlib import resources
 
 import psycopg
+from psycopg import sql
 
 from ada_llm.config import get_settings
 
@@ -33,9 +34,9 @@ def migrate(database_url: str) -> list[str]:
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
         try:
-            for name, sql in pending(conn):
+            for name, statements in pending(conn):
                 with conn.transaction():
-                    conn.execute(sql)  # type: ignore[arg-type]
+                    conn.execute(statements)  # type: ignore[arg-type]
                     conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (name,))
                 done.append(name)
         finally:
@@ -43,9 +44,22 @@ def migrate(database_url: str) -> list[str]:
     return done
 
 
+def set_app_role_password(database_url: str, password: str) -> None:
+    """Let the restricted request role log in. The password comes from the environment."""
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        statement = sql.SQL("ALTER ROLE ada_app WITH LOGIN PASSWORD {}").format(
+            sql.Literal(password)
+        )
+        conn.execute(statement)
+
+
 def main() -> int:
-    applied = migrate(get_settings().database_url)
+    settings = get_settings()
+    applied = migrate(settings.database_url)
     print(f"Applied: {', '.join(applied)}" if applied else "Database is up to date.")
+    if settings.app_db_password:
+        set_app_role_password(settings.database_url, settings.app_db_password)
+        print("Role ada_app can log in with ADA_APP_DB_PASSWORD.")
     return 0
 
 

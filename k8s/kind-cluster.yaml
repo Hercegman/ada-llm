@@ -1,0 +1,11 @@
+# Local test cluster. Usage: scripts/k8s_up.sh
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # The BFF NodePort, reachable on the host.
+      - containerPort: 30080
+        hostPort: 3080
+        listenAddress: "127.0.0.1"
+        protocol: TCP

@@ -29,6 +29,20 @@ uv run python -m ada_llm.ingest forget --tenant demo --csv file.csv   # drop a s
 make sync                                      # Compose service, runs sync on an interval
 ```
 
+Over HTTP, for a tenant with an API key:
+
+```bash
+curl -X POST "localhost:8000/v1/ingest?name=main&prune=true" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: text/csv" \
+  --data-binary @data/catalogue/tvmaze.csv
+```
+
+- The original file is kept in object storage: `<tenant>/<name>.csv` plus a
+  dated copy under `<tenant>/history/`. Local directory by default
+  (`ADA_UPLOADS_DIR`), any S3-compatible service with `ADA_S3_ENDPOINT`.
+- A rejected file answers 422 with the same report the CLI prints.
+- New and changed rows are embedded in the background after the response.
+
 Pipeline: fetch, validate, PII scrub, upsert, log. One transaction per source.
 
 | Step | Behaviour |

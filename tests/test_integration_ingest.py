@@ -248,30 +248,37 @@ def test_cli_backfill_is_logged(tenants, capsys):
     assert logged == [("backfill", "backfilled", 3)]
 
 
-def test_sync_survives_a_source_the_database_rejects(tenants, tmp_path: Path, capsys):
+def test_sync_survives_a_source_the_database_rejects(tenants, tmp_path: Path, capsys, monkeypatch):
     good, bad = tenants(), tenants()
     good_path, bad_path = tmp_path / "good.csv", tmp_path / "bad.csv"
     good_path.write_bytes(make_csv(rows(2)))
     bad_path.write_bytes(make_csv(rows(2)))
     assert ingest_cli(["load", "--tenant", good, "--csv", str(good_path)]) == 0
     assert ingest_cli(["load", "--tenant", bad, "--csv", str(bad_path)]) == 0
+
     # Make the database reject one source after validation passed.
-    with psycopg.connect(DSN) as conn:
-        conn.execute(
-            "ALTER TABLE catalogue_items ADD CONSTRAINT test_reject "
-            "CHECK (title <> 'Title 9') NOT VALID"
-        )
-    try:
-        bad_path.write_bytes(make_csv(rows(10)))
-        good_path.write_bytes(make_csv(rows(3)))
-        capsys.readouterr()
-        assert ingest_cli(["sync"]) == 1
-        assert "FAILED" in capsys.readouterr().err
-    finally:
-        with psycopg.connect(DSN) as conn:
-            conn.execute("ALTER TABLE catalogue_items DROP CONSTRAINT test_reject")
+    real_upsert = store.upsert_rows
+    bad_id = run(lambda conn: store.find_tenant(conn, bad))
+
+    async def failing_upsert(conn, tenant_id, *args, **kwargs):
+        if tenant_id == bad_id:
+            await conn.execute("SELECT 1 / 0")
+        return await real_upsert(conn, tenant_id, *args, **kwargs)
+
+    monkeypatch.setattr(store, "upsert_rows", failing_upsert)
+    bad_path.write_bytes(make_csv(rows(10)))
+    good_path.write_bytes(make_csv(rows(3)))
+    capsys.readouterr()
+    assert ingest_cli(["sync"]) == 1
+    assert "FAILED" in capsys.readouterr().err
     assert len(snapshot(good)) == 3
     assert len(snapshot(bad)) == 2
+    last = query(
+        "SELECT r.status FROM ingest_runs r JOIN tenants t ON t.id = r.tenant_id "
+        "WHERE t.slug = %s ORDER BY r.id DESC LIMIT 1",
+        bad,
+    )
+    assert last == [("failed",)]
 
 
 def test_cli_load_sync_and_failed_source(tenants, tmp_path: Path, capsys):

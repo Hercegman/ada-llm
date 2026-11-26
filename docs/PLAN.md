@@ -74,11 +74,12 @@ synthetic data is used. Nothing from any employer system goes into this repo.
 | Embeddings | Small CPU-friendly model, shortlist EmbeddingGemma and Granite 97M multilingual, picked by benchmark on my data | No GPU on either laptop |
 | Gateway | LiteLLM proxy, version pinned, isolated network | Named in the target stack. One OpenAI-compatible endpoint for local and API models |
 | Local serving | llama.cpp server (GGUF) | CPU is a first-class target. vLLM is GPU-first, documented only as the production option |
-| Tracing and evals | Langfuse (self-hosted or cloud free tier), OpenTelemetry, structlog, Prometheus | Named in the target stack |
-| Eval gate | Own retrieval metrics (recall@k, MRR, nDCG) + DeepEval in CI + promptfoo for prompt and red-team tests | DeepEval is the most CI-native, promptfoo covers adversarial cases |
+| Tracing and evals | OpenTelemetry spans exported over OTLP to Langfuse cloud, structlog, Prometheus | Named in the target stack. Self-hosted Langfuse needs 16 GiB, more than the laptop has |
+| Eval gate | Own retrieval metrics (recall@k, MRR, nDCG), deterministic answer checks and a fixed injection suite, with thresholds in CI. DeepEval judge metrics and promptfoo generated red-teaming are deferred until a hosted judge model is available | A judge on CPU is too slow to gate a build, and an unvalidated judge is not a gate |
 | Fine-tuning | QLoRA with Unsloth on a free Colab or Kaggle T4, small model in the 2B to 4B class | Fits 16 GB VRAM for free |
 | Agents | MCP server built with the official Python SDK, small tool set, step and token budgets | Tool design and constrained execution matter more than a framework |
 | Packaging | uv, Docker Compose first, Kubernetes (kind) manifests at the end | Compose is enough to develop. Kubernetes closes a gap in my profile |
+| Object storage | Uploads behind a small interface: local volume by default, any S3-compatible service by setting | MinIO stopped publishing community images in October 2025 and reached end of life in 2026, so no server is bundled |
 
 ## 6. Requirement map
 
@@ -96,7 +97,7 @@ synthetic data is used. Nothing from any employer system goes into this repo.
 | Quantization and LoRA, LLM serving | Ada-mini | 6 |
 | Retrieval evals, rerankers, response grading | Eval harness | 2, 4 |
 | Cost controls, token budgeting, caching | Budget module, Redis cache, gateway limits | 3 |
-| Docker, Kubernetes, CI/CD, gateway, object storage | Compose, kind, GitHub Actions, LiteLLM, MinIO | 0, 8 |
+| Docker, Kubernetes, CI/CD, gateway, object storage | Compose, kind, GitHub Actions, LiteLLM, S3-compatible uploads | 0, 8 |
 | Tenant-aware access, secrets, audit logs, red-teaming | Postgres RLS, audit table, promptfoo red-team suite | 7 |
 
 ## 7. Phases
@@ -122,7 +123,7 @@ Done when: `scripts/bootstrap.sh` on a clean machine ends with green tests.
 Done when: two tenants are loaded from different files, a broken file is
 rejected with a readable report, and a second run produces zero writes.
 
-### Phase 2: retrieval
+### Phase 2: retrieval (done 2026-11-26)
 
 - Chunking strategy per field type, compared on the gold set.
 - Embeddings, HNSW index, full-text index, RRF fusion, reranker.

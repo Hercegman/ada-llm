@@ -1,0 +1,58 @@
+# LiteLLM proxy, pinned by digest (v1.111.0). Config comes from gateway/config.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: ada
+spec:
+  selector:
+    app: gateway
+  ports:
+    - port: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: ada
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
+          args: ["--config", "/app/config.yaml", "--port", "4000"]
+          env:
+            - name: LITELLM_MASTER_KEY
+              valueFrom: {secretKeyRef: {name: ada-secrets, key: ADA_GATEWAY_API_KEY}}
+            - name: LLAMA_API_KEY
+              valueFrom: {secretKeyRef: {name: ada-secrets, key: ADA_LLAMA_API_KEY}}
+            - name: ANTHROPIC_API_KEY
+              valueFrom: {secretKeyRef: {name: ada-secrets, key: ANTHROPIC_API_KEY, optional: true}}
+            - name: LITELLM_TELEMETRY
+              value: "False"
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            httpGet: {path: /health/liveliness, port: 4000}
+            periodSeconds: 5
+            failureThreshold: 40
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 1500Mi}
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: gateway-config

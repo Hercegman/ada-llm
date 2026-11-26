@@ -1,0 +1,62 @@
+# Browser-facing service. Exposed on a NodePort for the local kind cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+  namespace: ada
+spec:
+  type: NodePort
+  selector:
+    app: bff
+  ports:
+    - port: 3000
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  namespace: ada
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bff
+  template:
+    metadata:
+      labels:
+        app: bff
+    spec:
+      containers:
+        - name: bff
+          image: ada-llm-bff:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BFF_PORT
+              value: "3000"
+            - name: ADA_API_URL
+              value: http://api:8000
+            - name: BFF_USERS_FILE
+              value: /config/users.json
+          envFrom:
+            - secretRef: {name: ada-bff-env}
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: {path: /healthz, port: 3000}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+          volumeMounts:
+            - name: users
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: users
+          secret:
+            secretName: ada-bff-users

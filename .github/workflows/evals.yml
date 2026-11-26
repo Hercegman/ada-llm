@@ -1,0 +1,124 @@
+# Eval gate: runs the real pipeline on a small corpus and fails when quality drops.
+# It needs model downloads and CPU inference, so it runs only when something that
+# can change answers is touched, or on demand.
+name: evals
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/ada_llm/prompts/**"
+      - "src/ada_llm/chat/**"
+      - "src/ada_llm/retrieval/**"
+      - "src/ada_llm/evals/**"
+      - "evals/**"
+      - "gateway/**"
+      - ".github/workflows/evals.yml"
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ADA_DATABASE_URL: postgresql://ada:ci-only@localhost:5432/ada
+  ADA_GATEWAY_URL: http://localhost:4000
+  ADA_GATEWAY_API_KEY: sk-ci-only-gateway
+  ADA_LLAMA_API_KEY: ci-only-llama
+  ADA_LOCAL_MODEL_REPO: ibm-granite/granite-4.2-3b-GGUF
+  ADA_LOCAL_MODEL_FILE: granite-4.2-3b-Q4_K_M.gguf
+  ADA_CHAT_TIMEOUT_S: "600"
+  ADA_LOG_LEVEL: WARNING
+  OTEL_SDK_DISABLED: "true"
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      db:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: ada
+          # Throwaway credential for the CI-only database.
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ada -d ada"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+
+      - name: Cache datasets and models
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/raw
+            models
+          key: eval-assets-${{ hashFiles('gateway/config.yaml', 'src/ada_llm/config.py') }}
+          restore-keys: eval-assets-
+
+      - name: Fetch datasets and the chat model
+        run: |
+          scripts/fetch_dataset.sh tvmaze
+          scripts/fetch_dataset.sh cmu
+          scripts/fetch_model.sh
+
+      - name: Load and index the eval corpus
+        run: |
+          uv run python -m ada_llm.migrate
+          uv run python -m ada_llm.evals.corpus --rows 300
+          uv run python -m ada_llm.ingest load --tenant series-demo --csv data/eval/tvmaze.csv --prune
+          uv run python -m ada_llm.ingest load --tenant movies-demo --csv data/eval/cmu.csv --prune
+          uv run python -m ada_llm.retrieval index
+
+      - name: Retrieval gate
+        run: uv run python -m ada_llm.evals.retrieval --strict
+
+      - name: Start the model server and the gateway
+        run: |
+          docker network create models
+          docker run -d --name llama --network models -e LLAMA_API_KEY \
+            -v "$PWD/models/gguf:/models:ro" \
+            ghcr.io/ggml-org/llama.cpp@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe \
+            --model "/models/$ADA_LOCAL_MODEL_FILE" --alias local --ctx-size 4096 \
+            --threads "$(nproc)" --parallel 1 --reasoning-budget 0
+          docker run -d --name gateway --network models -p 4000:4000 \
+            -e LITELLM_MASTER_KEY="$ADA_GATEWAY_API_KEY" -e LLAMA_API_KEY -e ANTHROPIC_API_KEY= \
+            -v "$PWD/gateway/config.yaml:/app/config.yaml:ro" \
+            ghcr.io/berriai/litellm@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46 \
+            --config /app/config.yaml --port 4000
+          for attempt in $(seq 1 90); do
+            curl -fsS http://localhost:4000/health/liveliness >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          docker logs gateway | tail -20
+          exit 1
+
+      - name: Generation gate
+        run: uv run python -m ada_llm.evals.generation --per-tenant 6 --strict
+
+      - name: The gate must fail on the deliberately bad prompt
+        run: |
+          if uv run python -m ada_llm.evals.generation --per-tenant 3 --prompts v0 --strict \
+               --out artifacts/generation-v0; then
+            echo "The bad prompt passed the gate. The gate is not doing its job." >&2
+            exit 1
+          fi
+
+      - name: Injection suite, whole pipeline
+        run: uv run python -m ada_llm.evals.injection --tenant series-demo --strict
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: artifacts/

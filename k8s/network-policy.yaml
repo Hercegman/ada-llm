@@ -1,0 +1,68 @@
+# Who may talk to whom. Default: nothing may reach a pod unless a rule allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: ada
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bff-from-anywhere
+  namespace: ada
+spec:
+  podSelector: {matchLabels: {app: bff}}
+  ingress:
+    - ports: [{port: 3000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-from-bff
+  namespace: ada
+spec:
+  podSelector: {matchLabels: {app: api}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: bff}}}]
+      ports: [{port: 8000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-and-redis-from-api
+  namespace: ada
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [db, redis]}
+  ingress:
+    # Pods of the sync CronJob carry no app label, so the whole namespace is allowed here.
+    - from: [{podSelector: {}}]
+      ports: [{port: 5432}, {port: 6379}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-from-api
+  namespace: ada
+spec:
+  podSelector: {matchLabels: {app: gateway}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: api}}}]
+      ports: [{port: 4000}]
+---
+# The model server takes requests from the gateway only, and may not open
+# connections of its own once it runs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llama-from-gateway
+  namespace: ada
+spec:
+  podSelector: {matchLabels: {app: llama}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: gateway}}}]
+      ports: [{port: 8080}]

@@ -28,3 +28,16 @@ def make_csv(rows: list[dict[str, str]], columns: tuple[str, ...] = CSV_COLUMNS)
     writer.writeheader()
     writer.writerows(rows)
     return out.getvalue().encode()
+
+
+def api_key_header(tenant: str) -> dict[str, str]:
+    """Create an API key for a tenant and return the Authorization header for it."""
+    import psycopg
+
+    from ada_llm.auth import create_key
+    from ada_llm.config import get_settings
+
+    with psycopg.connect(get_settings().database_url) as conn:
+        key = create_key(conn, tenant, "test")
+    assert key is not None, f"tenant {tenant} does not exist"
+    return {"Authorization": f"Bearer {key}"}

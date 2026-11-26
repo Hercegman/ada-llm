@@ -1,0 +1,14 @@
+[
+  {
+    "username": "alice",
+    "passwordHash": "scrypt$32768$8$3$REPLACE_WITH_SALT$REPLACE_WITH_HASH",
+    "tenant": "acme",
+    "apiKeyEnv": "ADA_TENANT_ACME_API_KEY"
+  },
+  {
+    "username": "bob",
+    "passwordHash": "scrypt$32768$8$3$REPLACE_WITH_SALT$REPLACE_WITH_HASH",
+    "tenant": "globex",
+    "apiKeyEnv": "ADA_TENANT_GLOBEX_API_KEY"
+  }
+]

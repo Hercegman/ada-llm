@@ -60,13 +60,29 @@ src/ada_llm/        application package
   ingest/           catalogue schema, readers, validation, upserts
   datasets/         public dataset fetchers and converters
   migrations/       SQL migrations, applied in order by `make migrate`
+  retrieval/        chunking, embeddings, hybrid search, rerank
+  chat/             prompts, guardrails, budgets, cache, gateway client
+  prompts/          versioned prompt templates (never edit a released version)
+  evals/            offline evals: retrieval, injection, generation, eval corpus
+  observability/    logs, metrics, tracing, request middleware
+  finetune/         training set builder for Ada-mini
+  mcp_server.py     MCP tools: search_catalogue, get_title, recommend
+  agent.py          bounded agent loop over the MCP tools
+  auth.py           API keys, tenant resolution
+  storage.py        object storage for uploads (local or S3)
 tests/              pytest. Integration tests use the marker `integration`
+evals/gold/         gold sets: questions with known answers, committed
+gateway/            LiteLLM proxy config
+bff/                NestJS backend-for-frontend and chat UI (TypeScript)
+k8s/                Kubernetes manifests (kustomize), for kind
 db/init/            SQL run on first database start (extensions only)
 scripts/            bootstrap and operational scripts
 docs/PLAN.md        phases, decisions, requirement map
 docs/RESEARCH.md    findings and sources
 docs/STATUS.md      current state and session log
 docs/DATA.md        fetch commands, catalogue CSV schema, licenses
+docs/EVALS.md       eval commands and the latest measured results
+docs/K8S.md         running the stack on a kind cluster
 compose.yaml        local stack
 ```
 
@@ -85,7 +101,33 @@ make migrate           # apply SQL migrations
 make sync              # start the scheduled sync service
 scripts/fetch_dataset.sh {tvmaze|cmu}   # build data/catalogue/*.csv
 uv run python -m ada_llm.ingest --help  # load, sync, backfill
+uv run python -m ada_llm.retrieval index            # embed rows without current chunks
+uv run python -m ada_llm.retrieval search --tenant series-demo "query"
+scripts/fetch_model.sh   # download the local chat model (GGUF)
+make llm                 # start gateway, local model and cache
+make eval-retrieval      # retrieval report on the gold set
+uv run python -m ada_llm.evals.injection [--input-only]
+uv run python -m ada_llm.evals.generation [--strict] [--prompts v1,v2]
+uv run python -m ada_llm.auth create-key --tenant T --name N
+uv run python -m ada_llm.agent --tenant T "question"
+scripts/demo_setup.sh TENANT:USER ...   # UI logins, writes bff/.env and bff/users.json
+make app                 # whole stack in Compose, UI on port 3000
+scripts/k8s_up.sh        # whole stack on kind, UI on port 3080
+cd bff && npm test && npm run lint && npm run build
 ```
+
+## Working notes
+
+- Docker on the private laptop: a shell opened before the user joined the
+  `docker` group does not see it. Use `newgrp docker` or log in again.
+- Embedding on CPU is slow: about 7 chunks per second. Indexing is resumable,
+  run it in the background.
+- Integration tests use stand-in models (`HashingEmbedder`, `FakeLLM`), so CI
+  needs no model download.
+- Do not run migrations while indexing runs: the table lock stops the indexer.
+- The local model serves one request at a time. An answer takes 20 to 30 s
+  on CPU, so evals with the model run in the background.
+- Never `pkill -f` with a pattern that also matches your own shell command.
 
 ## Related
 

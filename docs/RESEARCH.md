@@ -248,6 +248,49 @@ Checked against GitHub, GHCR, PyPI, Hugging Face and the LiteLLM docs repo.
 - Judge validation: binary labels, about 100 labelled examples with at least
   30 fails, report true positive rate, true negative rate and Cohen's kappa.
 
+### Verified 2026-11-26: fine-tuning recipe (Phase 6)
+
+- Unsloth: `unsloth` 2026.11.12. The free Colab T4 is still supported by the
+  official notebooks. The install cell pins `transformers==4.57.6` and
+  `trl==0.22.2`: copy it from the notebook on the day.
+- Base model candidates, checked against Unsloth notebooks and model cards:
+
+  | Model | Unsloth 4-bit repo | Problem |
+  |---|---|---|
+  | `Qwen/Qwen3-4B-Instruct-2507` | yes | None. Apache 2.0, no thinking mode, T4 notebook, Q4_K_M export |
+  | `ibm-granite/granite-4.0-micro` | yes | Works, smaller. Fallback |
+  | `ibm-granite/granite-4.2-3b` | no | No notebook |
+  | `google/gemma-4-E2B-it`, `E4B-it` | yes | Notebook: Q4_K_M export "will come later" |
+  | `Qwen/Qwen3.5-4B` | no | Only vision notebooks |
+  | `microsoft/Phi-4-mini-instruct` | yes | No notebook |
+
+- Decision: Ada-mini is trained from `unsloth/Qwen3-4B-Instruct-2507`. The
+  model served today is Granite 4.2 3B, so the comparison table needs the
+  untuned Qwen3 4B as the base row, not Granite.
+- Recipe: rank 32, alpha 32, lr 2e-4, batch 2 with accumulation 4,
+  `adamw_8bit`, 1 to 3 epochs, `train_on_responses_only`. Export with
+  `save_pretrained_gguf(..., quantization_method="q4_k_m")`, about 2.5 GB.
+- Training time for 2,000 examples of 900 tokens on a T4 is an estimate of
+  1.5 to 2.5 hours per epoch. Not measured.
+- Split by source row with a group key, so no row is in train and test.
+- Sources: https://github.com/unslothai/notebooks/blob/main/nb/Qwen3_(4B)-Instruct.ipynb ,
+  https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide ,
+  https://unsloth.ai/docs/basics/inference-and-deployment/saving-to-gguf ,
+  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF
+
+### Checked 2026-11-26: object storage (Phase 8)
+
+- MinIO stopped publishing community Docker images in October 2025, moved to
+  source-only releases, and Docker lists it as end of life since February
+  2026. Reported by Docker, Chainguard and It's FOSS. Not read in MinIO's own
+  announcement, so treat the dates as secondary.
+- Decision: no storage server is bundled. Uploads go through an interface
+  with a local-volume backend and an S3 backend. The S3 backend is not tested
+  against a real server yet.
+- Sources: https://www.docker.com/blog/minio-end-of-life-how-to-stay-patched-and-audit-ready-with-docker-els/ ,
+  https://www.chainguard.dev/unchained/secure-and-free-minio-chainguard-containers ,
+  https://itsfoss.com/news/minio-moves-away-from-open-source/
+
 ### Verified 2026-11-26: MCP and BFF (Phases 5 and 7)
 
 - MCP Python SDK: `mcp` 2.3.0 is the stable line, 1.30.0 gets security fixes

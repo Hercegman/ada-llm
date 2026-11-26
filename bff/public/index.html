@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ada</title>
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Ada</h1>
+      <div id="session" hidden>
+        <span id="who"></span>
+        <button id="logout" type="button" class="quiet">Log out</button>
+      </div>
+    </header>
+
+    <main>
+      <form id="login-form" hidden>
+        <h2>Log in</h2>
+        <label>
+          Username
+          <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+          />
+        </label>
+        <label>
+          Password
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+        </label>
+        <button type="submit">Log in</button>
+        <p id="login-error" class="notice error" role="alert" hidden></p>
+      </form>
+
+      <section id="chat" hidden>
+        <form id="chat-form">
+          <label for="question">Question</label>
+          <textarea
+            id="question"
+            name="question"
+            rows="3"
+            maxlength="1000"
+            required
+            placeholder="Ask about the catalogue"
+          ></textarea>
+          <div class="actions">
+            <button id="ask" type="submit">Ask</button>
+            <button id="stop" type="button" class="quiet" disabled>Stop</button>
+          </div>
+        </form>
+
+        <article id="result" hidden>
+          <ul id="badges" class="badges" aria-label="Answer status"></ul>
+          <p id="notice" class="notice" role="status" hidden></p>
+          <p id="answer" aria-live="polite"></p>
+          <section id="sources" hidden>
+            <h2 id="sources-title">Sources</h2>
+            <ol id="sources-list"></ol>
+          </section>
+          <p id="meta" class="meta"></p>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

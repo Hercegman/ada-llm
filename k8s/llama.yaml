@@ -1,0 +1,95 @@
+# Local model server. The model file is downloaded once into a volume by an init container.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-files
+  namespace: ada
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 4Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama
+  namespace: ada
+spec:
+  selector:
+    app: llama
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama
+  namespace: ada
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # the volume can be mounted by one pod at a time
+  selector:
+    matchLabels:
+      app: llama
+  template:
+    metadata:
+      labels:
+        app: llama
+    spec:
+      initContainers:
+        - name: fetch-model
+          image: ghcr.io/ggml-org/llama.cpp@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              dest="/models/${MODEL_FILE}"
+              if [ -f "$dest" ]; then echo "Model already present."; exit 0; fi
+              curl --fail --location --output "${dest}.part" \
+                "${MODEL_HUB_URL}/${MODEL_REPO}/resolve/main/${MODEL_FILE}"
+              mv "${dest}.part" "$dest"
+          envFrom:
+            - configMapRef: {name: ada-config}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: llama
+          image: ghcr.io/ggml-org/llama.cpp@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe
+          args:
+            - "--model"
+            - "/models/$(MODEL_FILE)"
+            - "--alias"
+            - "local"
+            - "--ctx-size"
+            - "$(MODEL_CTX)"
+            - "--threads"
+            - "$(MODEL_THREADS)"
+            - "--parallel"
+            - "1"
+            - "--reasoning-budget"
+            - "0"
+          envFrom:
+            - configMapRef: {name: ada-config}
+          env:
+            - name: LLAMA_API_KEY
+              valueFrom: {secretKeyRef: {name: ada-secrets, key: ADA_LLAMA_API_KEY}}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            requests: {cpu: "1", memory: 3Gi}
+            limits: {memory: 5Gi}
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: model-files

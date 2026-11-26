@@ -25,6 +25,10 @@ jobs:
           --health-retries 20
     env:
       ADA_DATABASE_URL: postgresql://ada:ci-only@localhost:5432/ada
+      # Restricted request role, so the row-level security tests run for real.
+      ADA_APP_DB_PASSWORD: ci-only-app
+      ADA_APP_DATABASE_URL: postgresql://ada_app:ci-only-app@localhost:5432/ada
+      OTEL_SDK_DISABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -36,3 +40,20 @@ jobs:
       - run: uv run pytest
       - run: uv run python -m ada_llm.migrate
       - run: uv run pytest -m integration
+
+  bff:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bff
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: bff/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test

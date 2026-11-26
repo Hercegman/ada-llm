@@ -7,3 +7,6 @@ artifacts
 tests
 docs
 **/__pycache__
+bff
+evals
+models
