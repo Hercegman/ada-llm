@@ -149,6 +149,7 @@ export async function startApp(
     loginMaxAttempts: 1000,
     loginWindowS: 60,
     upstreamTimeoutS: 5,
+    healthTimeoutMs: 500,
     trustProxyHops: 0,
     ...overrides,
   };

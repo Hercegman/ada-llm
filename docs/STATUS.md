@@ -4,31 +4,35 @@ Read this first on any machine. Update it at the end of every work session.
 
 ## Now
 
-Nothing after Phase 1 is committed yet. Everything below is in the working tree.
+Phases 0 to 5, 7 and 8 are built and committed. What is left needs Roko's
+accounts (see below) or is an open decision.
 
 | Phase | State | Evidence |
 |---|---|---|
-| 2 Retrieval | done | `docs/EVALS.md`: hybrid + rerank nDCG@10 0.868 |
+| 2 Retrieval | done | `docs/EVALS.md`: hybrid + rerank nDCG@10 0.870, three chunking strategies compared |
 | 3 Chat API | done | Live cited answer from the local model. 45 of 45 injection cases defended |
-| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Generation eval run once: the local model fails the gate by refusing too much. CI eval gate written, never run on GitHub |
-| 5 MCP, agent | done | Claude Code answered through the three tools. Agent loop tested with a scripted model only |
+| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Prompt A/B run. Eval gate on GitHub: retrieval gate passed, generation step failed on a workflow bug, fixed, not rerun |
+| 5 MCP, agent | done | Claude Code answered through the three tools. Agent loop ran with the local model: right tools, right title |
 | 6 Ada-mini | prepared | Dataset builder and notebook written. Nothing trained |
-| 7 BFF, tenancy | done | 63 BFF tests, live login and chat through the BFF in Compose, new chat UI checked in a browser, row-level security and red-team tests |
-| 8 Kubernetes, ship | in progress | Manifests and scripts written, not yet run on kind. Upload endpoint done |
+| 7 BFF, tenancy | done | 64 BFF tests, live login and chat through the BFF, row-level security and red-team tests |
+| 8 Kubernetes, ship | done except publishing | Whole stack ran on kind: 7 workloads ready, login, search and a chat answer through the cluster |
 
 Next steps, in order:
 
-1. Rerun the 8 errored questions of the first generation run, or simply quote the A/B run, which had no errors.
-2. Run `scripts/k8s_up.sh` and `scripts/k8s_demo.sh` on kind and fix what breaks.
-3. Embed `head` and `s600` and add the chunking comparison (about one hour of CPU).
-4. Commit and push, then watch both CI workflows.
+1. Push, then rerun the eval gate: `gh workflow run evals.yml`. Expect the
+   generation gate to fail honestly on the small local model (it refuses too much).
+2. Hosted model: set `ANTHROPIC_API_KEY`, run the generation eval with `--models local,api`.
+3. Phase 6: build the training set with the hosted model, run the notebook.
 
 ## Open decisions
 
-- Reranker: plus 0.018 nDCG@10 for 2.4 s on CPU. Keep, shrink `rerank_top_n`
-  or try a larger model.
-- Local model speed: a movie question takes over a minute on CPU. Lower
-  `ADA_CHAT_TOP_K` or `ADA_MAX_CONTEXT_TOKENS`, measured with the generation eval.
+- Chunking: `s600` scored nDCG@10 0.886 against 0.870 for `s1200` and reranks
+  in half the time, for 1.8 times the chunks. The gap is small on 80
+  questions. Switch the default or keep `s1200`.
+- Reranker: about plus 0.02 nDCG@10 for 1.4 to 2.5 s on CPU. Keep, shrink
+  `rerank_top_n` or try a larger model.
+- Local model: it refuses most answerable questions (5 to 7 of 20 answered)
+  and tends to keep writing after its answer. The hosted model is the fix.
 - Gold sets were drafted by a model. A person should review them.
 - Ada-mini base: the recipe that works today is Qwen3 4B, not the Granite model
   that is served. See `docs/RESEARCH.md`.
@@ -40,7 +44,8 @@ Next steps, in order:
 - Langfuse cloud account for trace export (`ADA_OTLP_ENDPOINT` and keys).
 - Running `notebooks/ada_mini_qlora.ipynb` on Colab or Kaggle.
 - Making the repo public, and the demo video.
-- Own UI passwords: `scripts/demo_setup.sh series-demo:sara movies-demo:marko`.
+- Own UI passwords: `scripts/demo_setup.sh series-demo:sara movies-demo:marko`,
+  then `make app`.
 
 ## Not verified
 
@@ -48,10 +53,11 @@ Next steps, in order:
 - Hosted model through the gateway: configured, never called.
 - Trace export to Langfuse: configured, never sent.
 - S3 upload backend: written, never run against an S3 server.
-- `.github/workflows/evals.yml` and the `bff` CI job: never run on GitHub.
+- `.github/workflows/evals.yml`: the steps after the retrieval gate have not
+  passed on GitHub yet.
 - The Colab notebook and the training set builder: never run end to end.
-- Agent loop with a real model: only the scripted-model tests ran.
-- Kubernetes manifests: validated with kustomize only.
+- Kubernetes: the `catalogue-sync` CronJob started before the database was
+  ready and failed once. It was not watched through a later scheduled run.
 
 ## Deviations from the plan
 
@@ -61,6 +67,23 @@ Next steps, in order:
 - Langfuse is fed through OTLP, not its SDK. Prompt versions live in the repo.
 
 ## Log
+
+### 2026-11-27 (private laptop)
+
+- Kubernetes on kind, first real run. Three fixes: the BFF health check now
+  has its own short timeout (it waited 30 s on a silent API, longer than the
+  probe), the API image user has a home directory (the model download needs
+  it), `scripts/k8s_up.sh` waits longer for the database image and restarts
+  the pods on a rerun.
+- The model server kept a prompt cache of up to 8 GB in memory (llama.cpp
+  default). Turned off with `--cache-ram 0` in Compose, Kubernetes and CI.
+- Eval gate on GitHub, first run: retrieval gate passed. The generation step
+  failed because the model server key was not passed to the containers.
+  Fixed, and the workflow now waits for one real completion before the evals.
+- Chunking comparison measured, see `docs/EVALS.md`.
+- Agent loop run with the local model. Added `tidy_answer`: the sentence
+  limit and "first statement wins" are enforced in code.
+- Tests: 129 unit, 56 integration, 64 BFF.
 
 ### 2026-11-26 (private laptop)
 

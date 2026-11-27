@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { closedPort, FakeAda, startApp, type TestApp } from './helpers.ts';
 
@@ -110,6 +112,30 @@ describe('security and health (e2e)', () => {
       expect(res.body).toEqual({ status: 'ok', upstream: 'unavailable' });
     } finally {
       await down.close();
+    }
+  });
+
+  it('answers /healthz quickly when the upstream is silent', async () => {
+    // A server that accepts the connection and never answers, like a pod
+    // behind a network policy that drops packets.
+    const silent = createServer(() => undefined);
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const { port } = silent.address() as AddressInfo;
+    const stuck = await startApp({
+      adaApiUrl: `http://127.0.0.1:${port}`,
+      healthTimeoutMs: 100,
+    });
+    try {
+      const started = Date.now();
+      const res = await request(stuck.app.getHttpServer())
+        .get('/healthz')
+        .expect(200);
+      expect(res.body).toEqual({ status: 'ok', upstream: 'unavailable' });
+      expect(Date.now() - started).toBeLessThan(900);
+    } finally {
+      await stuck.close();
+      silent.closeAllConnections();
+      silent.close();
     }
   });
 });

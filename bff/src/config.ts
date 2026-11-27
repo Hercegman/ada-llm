@@ -17,6 +17,8 @@ export class AppConfig {
   readonly loginWindowS!: number;
   /** Maximum wait for the upstream response headers, in seconds. */
   readonly upstreamTimeoutS!: number;
+  /** Maximum wait for the upstream health check. Must stay below the probe timeout. */
+  readonly healthTimeoutMs!: number;
   readonly trustProxyHops!: number;
 }
 
@@ -86,6 +88,7 @@ export function loadConfig(env: Env): AppConfig {
     loginMaxAttempts: integer('BFF_LOGIN_MAX_ATTEMPTS', 1, 5),
     loginWindowS: integer('BFF_LOGIN_WINDOW_S', 1, 60),
     upstreamTimeoutS: integer('BFF_UPSTREAM_TIMEOUT_S', 1, 30),
+    healthTimeoutMs: integer('BFF_HEALTH_TIMEOUT_MS', 50, 500),
     trustProxyHops: integer('BFF_TRUST_PROXY_HOPS', 0, 0),
   };
 

@@ -112,8 +112,9 @@ export class AdaClient {
   /** True when the Ada API health endpoint answers 200. */
   async isHealthy(): Promise<boolean> {
     try {
+      // Short on purpose: a probe that waits on a silent upstream fails itself.
       const response = await fetch(`${this.config.adaApiUrl}/healthz`, {
-        signal: AbortSignal.timeout(this.config.upstreamTimeoutS * 1000),
+        signal: AbortSignal.timeout(this.config.healthTimeoutMs),
       });
       await response.body?.cancel();
       return response.status === 200;

@@ -85,21 +85,29 @@ jobs:
       - name: Start the model server and the gateway
         run: |
           docker network create models
-          docker run -d --name llama --network models -e LLAMA_API_KEY \
+          docker run -d --name llama --network models -e LLAMA_API_KEY="$ADA_LLAMA_API_KEY" \
             -v "$PWD/models/gguf:/models:ro" \
             ghcr.io/ggml-org/llama.cpp@sha256:b24873ae66a4732e0b4b66dd7dc658066ccad6e8c63524278e92eebc767aacbe \
             --model "/models/$ADA_LOCAL_MODEL_FILE" --alias local --ctx-size 4096 \
-            --threads "$(nproc)" --parallel 1 --reasoning-budget 0
+            --threads "$(nproc)" --parallel 1 --reasoning-budget 0 --cache-ram 0
           docker run -d --name gateway --network models -p 4000:4000 \
-            -e LITELLM_MASTER_KEY="$ADA_GATEWAY_API_KEY" -e LLAMA_API_KEY -e ANTHROPIC_API_KEY= \
+            -e LITELLM_MASTER_KEY="$ADA_GATEWAY_API_KEY" -e LLAMA_API_KEY="$ADA_LLAMA_API_KEY" \
+            -e ANTHROPIC_API_KEY= \
             -v "$PWD/gateway/config.yaml:/app/config.yaml:ro" \
             ghcr.io/berriai/litellm@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46 \
             --config /app/config.yaml --port 4000
-          for attempt in $(seq 1 90); do
-            curl -fsS http://localhost:4000/health/liveliness >/dev/null 2>&1 && exit 0
-            sleep 2
+          # Ready means one real completion went through the gateway to the model.
+          for attempt in $(seq 1 120); do
+            if curl -fsS http://localhost:4000/v1/chat/completions \
+                 -H "Authorization: Bearer $ADA_GATEWAY_API_KEY" -H "Content-Type: application/json" \
+                 -d '{"model":"local","messages":[{"role":"user","content":"Hi"}],"max_tokens":1}' \
+                 >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 3
           done
-          docker logs gateway | tail -20
+          docker logs llama 2>&1 | tail -20
+          docker logs gateway 2>&1 | tail -20
           exit 1
 
       - name: Generation gate

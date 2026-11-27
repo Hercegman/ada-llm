@@ -7,7 +7,8 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.13-slim-bookworm
-RUN useradd --system --uid 10001 ada
+# The home directory is needed: the model download library keeps its cache and logs there.
+RUN useradd --system --create-home --uid 10001 ada
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"

@@ -15,6 +15,7 @@ CLI: python -m ada_llm.agent --tenant series-demo "question"
 import argparse
 import asyncio
 import json
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -157,6 +158,25 @@ def openai_tools(mcp_tools: Sequence[Any], allowed: frozenset[str]) -> list[dict
     ]
 
 
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def tidy_answer(text: str, max_sentences: int) -> str:
+    """Enforce the answer shape in code, not only in the prompt.
+
+    Small models often keep writing after the answer: a refusal after a good
+    answer, or their own reasoning. The first statement wins, and the sentence
+    limit the prompt asks for is applied here.
+    """
+    text = text.strip()
+    cut = text.find(REFUSAL)
+    if not text or cut == 0:
+        return REFUSAL
+    if cut > 0:
+        text = text[:cut].strip()
+    return " ".join(_SENTENCE_END.split(text)[:max_sentences])
+
+
 async def _execute(client: Client, call: ToolCall, allowed: frozenset[str]) -> tuple[bool, str]:
     """Run one tool call. Every failure becomes text the model can act on."""
     if call.name not in allowed:
@@ -220,11 +240,11 @@ async def run_agent(
         result.input_tokens += turn.usage.input_tokens
         result.output_tokens += turn.usage.output_tokens
         if not turn.tool_calls or not offered:
-            result.answer = turn.text.strip() or REFUSAL
+            result.answer = tidy_answer(turn.text, limits.max_sentences)
             result.stopped = "answered" if offered else "step_limit"
             return result
         if spent() >= limits.token_budget:
-            result.answer = turn.text.strip() or REFUSAL
+            result.answer = tidy_answer(turn.text, limits.max_sentences)
             result.stopped = "token_budget"
             return result
 

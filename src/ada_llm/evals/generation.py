@@ -152,7 +152,7 @@ async def run_config(
     rows: list[dict] = []
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
-        done = None
+        done, failure = None, ""
         async for event in answer(
             case.question,
             tenant_id=tenant_ids[case.tenant],
@@ -167,13 +167,16 @@ async def run_config(
         ):
             if event.name == "done":
                 done = event.data
+            elif event.name == "error":
+                failure = f" ({event.data.get('message', '')})"
         seconds = time.perf_counter() - started
         rows.append(
             {**asdict(case), "model": model, "prompt": prompt, "done": done, "seconds": seconds}
         )
         state = "error" if done is None else ("refused" if done["refused"] else "answered")
         print(
-            f"  [{model} {prompt}] {number}/{len(cases)} {case.id}: {state} {seconds:.0f}s",
+            f"  [{model} {prompt}] {number}/{len(cases)} {case.id}: "
+            f"{state} {seconds:.0f}s{failure}",
             flush=True,
         )
     return rows

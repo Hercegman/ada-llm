@@ -127,6 +127,10 @@ cd bff && npm test && npm run lint && npm run build
 - Do not run migrations while indexing runs: the table lock stops the indexer.
 - The local model serves one request at a time. An answer takes 20 to 30 s
   on CPU, so evals with the model run in the background.
+- Do not run the local model while indexing or a kind cluster runs: both
+  use every core and generation drops from about 10 to 0.3 tokens per second.
+- llama.cpp keeps a prompt cache of up to 8 GB in memory by default. It is
+  turned off with `--cache-ram 0`. Keep that flag when changing the model server.
 - Never `pkill -f` with a pattern that also matches your own shell command.
 
 ## Related

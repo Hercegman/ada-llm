@@ -57,8 +57,29 @@ Findings:
   is the next thing to measure.
 - Paraphrase questions are the weak spot for every method (nDCG@10 0.64 to
   0.68). Keyword questions are solved by every method.
-- Chunking comparison (`head` and `s600` against `s1200`): not measured yet.
-  Embedding all three takes about an hour of CPU.
+## Chunking, 2026-11-27
+
+Same 80 questions, same models. `head` is one chunk per title (the first
+1200 characters), `s1200` and `s600` split the whole description.
+
+| Chunking | Chunks | vector | hybrid | hybrid + rerank | Rerank p50 ms |
+|---|---|---|---|---|---|
+| head | 5826 | 0.815 | 0.837 | 0.875 | 4451 |
+| s1200 (default) | 13427 | 0.830 | 0.850 | 0.870 | 2536 |
+| s600 | 23880 | 0.838 | 0.836 | 0.886 | 1357 |
+
+Values are nDCG@10.
+
+- The three are close. The largest gap, 0.016, is about one question out of
+  80 moving a few places, so it is not a clear win for any of them.
+- `s600` is the best with the reranker and the fastest to rerank, because the
+  reranker reads shorter passages. It costs 1.8 times the chunks of `s1200`.
+- `head` is the cheapest to index and loses little, since most descriptions
+  put the premise first.
+- The `s1200` numbers moved slightly from the table above (vector 0.838 to
+  0.830). The vector index is approximate and now holds three strategies.
+- The default stays `s1200` until the gold set is reviewed. See the open
+  decision in `docs/STATUS.md`.
 
 ## Injection guardrail, 2026-11-26
 

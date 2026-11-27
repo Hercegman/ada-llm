@@ -50,3 +50,9 @@ scripts/k8s_up.sh --delete                    # remove the cluster
   (`ADA_S3_ENDPOINT`).
 - The model server is the slow part on CPU. Give `MODEL_THREADS` in
   `k8s/config.env` as many cores as the node can spare.
+- NetworkPolicy drops packets silently, so a caller of a blocked or not yet
+  ready service waits for its own timeout. Health checks must use a timeout
+  shorter than the probe: `BFF_HEALTH_TIMEOUT_MS`.
+- Verified on kind v0.33.0 on 2026-11-27: all workloads ready, login page,
+  search and one chat answer through the cluster, the gateway cannot reach
+  the API. Not watched: a later run of the `catalogue-sync` CronJob.

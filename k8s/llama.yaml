@@ -71,6 +71,9 @@ spec:
             - "1"
             - "--reasoning-budget"
             - "0"
+            # The default prompt cache is 8192 MiB, more than the memory limit below.
+            - "--cache-ram"
+            - "$(MODEL_CACHE_MIB)"
           envFrom:
             - configMapRef: {name: ada-config}
           env:

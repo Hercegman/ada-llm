@@ -31,7 +31,9 @@ set -a
 . ./.env
 set +a
 
+fresh=false
 if ! kind get clusters 2>/dev/null | grep -qx "$cluster"; then
+  fresh=true
   kind create cluster --name "$cluster" --config k8s/kind-cluster.yaml
 fi
 kubectl config use-context "kind-${cluster}" >/dev/null
@@ -67,9 +69,14 @@ apply_secret ada-bff-users --from-file=users.json=bff/users.json
 
 cp gateway/config.yaml k8s/gateway-config.yaml
 kubectl apply -k k8s/ >/dev/null
+# The image tag does not change between builds, so on a rerun the pods are
+# restarted to pick up the freshly loaded images.
+if [ "$fresh" = false ]; then
+  kubectl -n "$ns" rollout restart deployment/api deployment/bff >/dev/null
+fi
 
-echo "Waiting for the database..."
-kubectl -n "$ns" rollout status statefulset/db --timeout=180s
+echo "Waiting for the database (first start pulls the image)..."
+kubectl -n "$ns" rollout status statefulset/db --timeout=900s
 echo "Waiting for the model server (first start downloads the model)..."
 kubectl -n "$ns" rollout status deployment/llama --timeout=1200s
 for name in redis gateway api bff; do

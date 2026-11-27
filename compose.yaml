@@ -108,6 +108,10 @@ services:
       - "1"
       - "--reasoning-budget"
       - "0"
+      # Host-memory prompt cache. The llama.cpp default is 8192 MiB, which a laptop
+      # cannot spare. Repeated questions are served by the Redis response cache.
+      - "--cache-ram"
+      - "${ADA_LOCAL_MODEL_CACHE_MIB:-0}"
     environment:
       LLAMA_API_KEY: ${ADA_LLAMA_API_KEY:?run scripts/bootstrap.sh first}
     volumes:

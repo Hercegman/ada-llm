@@ -22,6 +22,7 @@ describe('loadConfig', () => {
       loginMaxAttempts: 5,
       loginWindowS: 60,
       upstreamTimeoutS: 30,
+      healthTimeoutMs: 500,
       trustProxyHops: 0,
     });
   });
