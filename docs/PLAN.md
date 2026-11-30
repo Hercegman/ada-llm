@@ -1,6 +1,6 @@
 # Ada LLM: plan
 
-Last updated: 2026-11-26
+Last updated: 2026-11-30
 
 ## 1. Goal
 
@@ -33,6 +33,9 @@ Ada is a data-grounded assistant for streaming (OTT) catalogue operators.
   descriptions, availability, packages).
 - Users ask questions and request recommendations in plain language.
 - Every claim in an answer cites the catalogue row or chunk it came from.
+- Titles have media: Ada knows what is said and shown inside each video and
+  can find a scene by description, cited with a time range. See
+  `docs/MEDIA.md`.
 - Answers stream over SSE. Ada refuses when the data does not support an answer.
 - Tenants never see each other's data.
 
@@ -51,6 +54,7 @@ synthetic data is used. Nothing from any employer system goes into this repo.
         v
  Ada API (Python, FastAPI, async)
    /v1/ingest   CSV and Sheets -> validate -> PII scrub -> upsert
+   media jobs   fetch -> shots -> ASR -> chapters -> captions -> scene docs
    /v1/search   hybrid retrieval -> RRF -> rerank
    /v1/chat     prompt build -> budget -> stream (SSE) -> guardrails
    /mcp         tools: search_catalogue, get_title, recommend
@@ -76,6 +80,7 @@ synthetic data is used. Nothing from any employer system goes into this repo.
 | Local serving | llama.cpp server (GGUF) | CPU is a first-class target. vLLM is GPU-first, documented only as the production option |
 | Tracing and evals | OpenTelemetry spans exported over OTLP to Langfuse cloud, structlog, Prometheus | Named in the target stack. Self-hosted Langfuse needs 16 GiB, more than the laptop has |
 | Eval gate | Own retrieval metrics (recall@k, MRR, nDCG), deterministic answer checks and a fixed injection suite, with thresholds in CI. DeepEval judge metrics and promptfoo generated red-teaming are deferred until a hosted judge model is available | A judge on CPU is too slow to gate a build, and an unvalidated judge is not a gate |
+| Media pipeline | ffmpeg, PySceneDetect, faster-whisper, LLM chapters with a JSON schema, small VLM captions, stage cache keyed by asset hash and config hash | Idempotent and cheap to re-run. Phase 9, details in `docs/MEDIA.md` |
 | Fine-tuning | QLoRA with Unsloth on a free Colab or Kaggle T4, small model in the 2B to 4B class | Fits 16 GB VRAM for free |
 | Agents | MCP server built with the official Python SDK, small tool set, step and token budgets | Tool design and constrained execution matter more than a framework |
 | Packaging | uv, Docker Compose first, Kubernetes (kind) manifests at the end | Compose is enough to develop. Kubernetes closes a gap in my profile |
@@ -93,6 +98,8 @@ synthetic data is used. Nothing from any employer system goes into this repo.
 | Structured logging, tracing, metrics | structlog, OpenTelemetry, Prometheus | 4 |
 | Eval tooling, offline and online A/B | Langfuse datasets, DeepEval gate, prompt and model A/B | 4 |
 | CSV and Sheets ingestion, schema validation, PII, backfills, scheduled jobs | Ingestion pipeline | 1 |
+| Multi-stage AI pipeline: speech-to-text, vision-language model, structured LLM output | Media enrichment | 9 |
+| Semantic search over unstructured content | Scene search with timecoded citations | 9 |
 | MCP, agent frameworks, tool design, constrained execution | MCP server and budgeted agent loop | 5 |
 | Quantization and LoRA, LLM serving | Ada-mini | 6 |
 | Retrieval evals, rerankers, response grading | Eval harness | 2, 4 |
@@ -160,7 +167,9 @@ Done when: a deliberate prompt regression is caught by CI.
 
 ### Phase 5: agent and MCP
 
-- MCP server over Streamable HTTP with three tools and strict schemas.
+- MCP server over Streamable HTTP with strict schemas: `search_catalogue`,
+  `get_title`, `recommend`. Phase 9 adds `find_scene`, `get_chapters`,
+  `get_transcript`.
 - Agent loop with a step limit, a token budget, an allowlist of tools, and
   errors written so that the model can recover from them.
 - Works from Claude Code and opencode as a real client.
@@ -192,6 +201,21 @@ Done when: tenant A cannot retrieve tenant B's rows through any endpoint.
 - README with results, architecture, a short demo video, and a write-up of
   what broke and how it was found.
 - Clean history check, then the repo goes public.
+
+### Phase 9: media enrichment
+
+Architecture: `docs/MEDIA.md`.
+
+- Fetch script with a license manifest for 10 to 20 public titles.
+- Stages: probe, shots, keyframes, ASR, chapters, captions, scene documents.
+- Stage cache and `media_stage_runs` table. `ada media run` and `ada media status`.
+- Media titles live in their own tenant (`media-demo`), next to the
+  existing catalogue tenants.
+- 40 to 60 "find the scene" queries with expected time ranges join the gold set.
+- ASR WER on titles with official subtitles, shot boundary F1 on two titles.
+
+Done when: all titles are enriched, a killed run resumes without redoing
+finished stages, and the WER and cost per media hour are in `docs/STATUS.md`.
 
 ## 8. Order and time
 
@@ -234,7 +258,8 @@ The slice comes first because it is what can be shown in an interview.
 ## 11. Interview demo (5 minutes)
 
 1. `scripts/bootstrap.sh`, then upload a catalogue CSV.
-2. Ask a question, watch the cited answer stream.
+2. Ask a question, watch the cited answer stream. Ask for a scene, click the
+   citation, the player opens at that timecode.
 3. Open the trace: retrieval, rerank, prompt, tokens, cost.
 4. Show the eval report and the CI run that failed on a bad prompt.
 5. Switch the model to Ada-mini, show the comparison table.

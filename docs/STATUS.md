@@ -68,6 +68,11 @@ Next steps, in order:
 
 ## Log
 
+### 2026-11-30 (work laptop)
+
+- Planned Phase 9, media enrichment: `docs/MEDIA.md`, Phase 9 in
+  `docs/PLAN.md`. Media titles go into their own tenant. Not started.
+
 ### 2026-11-27 (private laptop)
 
 - Kubernetes on kind, first real run. Three fixes: the BFF health check now

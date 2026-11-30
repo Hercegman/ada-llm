@@ -78,6 +78,7 @@ k8s/                Kubernetes manifests (kustomize), for kind
 db/init/            SQL run on first database start (extensions only)
 scripts/            bootstrap and operational scripts
 docs/PLAN.md        phases, decisions, requirement map
+docs/MEDIA.md       media enrichment architecture (Phase 9)
 docs/RESEARCH.md    findings and sources
 docs/STATUS.md      current state and session log
 docs/DATA.md        fetch commands, catalogue CSV schema, licenses
