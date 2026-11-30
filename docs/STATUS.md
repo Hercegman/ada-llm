@@ -11,7 +11,7 @@ accounts (see below) or is an open decision.
 |---|---|---|
 | 2 Retrieval | done | `docs/EVALS.md`: hybrid + rerank nDCG@10 0.870, three chunking strategies compared |
 | 3 Chat API | done | Live cited answer from the local model. 45 of 45 injection cases defended |
-| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Prompt A/B run. Eval gate on GitHub: retrieval gate passed, generation step failed on a workflow bug, fixed, not rerun |
+| 4 Observability, evals | mostly done | Logs, metrics, spans tested. Prompt A/B run. Eval gate runs on GitHub: retrieval gate passes, generation gate fails on the local model (answered 0.42, needs 0.70) |
 | 5 MCP, agent | done | Claude Code answered through the three tools. Agent loop ran with the local model: right tools, right title |
 | 6 Ada-mini | prepared | Dataset builder and notebook written. Nothing trained |
 | 7 BFF, tenancy | done | 64 BFF tests, live login and chat through the BFF, row-level security and red-team tests |
@@ -19,8 +19,8 @@ accounts (see below) or is an open decision.
 
 Next steps, in order:
 
-1. Push, then rerun the eval gate: `gh workflow run evals.yml`. Expect the
-   generation gate to fail honestly on the small local model (it refuses too much).
+1. Decide what the generation gate measures in CI: the hosted model, or a
+   lower `answered_rate` for the local one. Today it fails, see the log.
 2. Hosted model: set `ANTHROPIC_API_KEY`, run the generation eval with `--models local,api`.
 3. Phase 6: build the training set with the hosted model, run the notebook.
 
@@ -43,7 +43,8 @@ Next steps, in order:
   It is also the teacher for the Ada-mini training set.
 - Langfuse cloud account for trace export (`ADA_OTLP_ENDPOINT` and keys).
 - Running `notebooks/ada_mini_qlora.ipynb` on Colab or Kaggle.
-- Making the repo public, and the demo video.
+- Making the repo public: `gh repo edit --visibility public`, after reading
+  the release check below. And the demo video.
 - Own UI passwords: `scripts/demo_setup.sh series-demo:sara movies-demo:marko`,
   then `make app`.
 
@@ -53,11 +54,55 @@ Next steps, in order:
 - Hosted model through the gateway: configured, never called.
 - Trace export to Langfuse: configured, never sent.
 - S3 upload backend: written, never run against an S3 server.
-- `.github/workflows/evals.yml`: the steps after the retrieval gate have not
-  passed on GitHub yet.
+- `.github/workflows/evals.yml`: the two steps after the generation gate (bad
+  prompt check, injection suite) were skipped, so they never ran on GitHub.
 - The Colab notebook and the training set builder: never run end to end.
 - Kubernetes: the `catalogue-sync` CronJob started before the database was
   ready and failed once. It was not watched through a later scheduled run.
+
+## Public release check, 2026-11-30
+
+Verdict: nothing found that blocks `gh repo edit --visibility public`.
+Visibility was not changed.
+
+| Check | Scope | Result |
+|---|---|---|
+| gitleaks 8.30.1 | All history: 9 commits, 1 branch, tag `phase-1` | 0 findings |
+| gitleaks 8.30.1 | 11 Actions run logs, 2 `eval-reports` artifacts | 0 findings |
+| gitleaks 8.30.1 | Working tree, ignored files included | 7 findings, all in the ignored `.env` and `bff/.env`. Neither file was ever committed |
+| Commit identities | Author, committer, tagger | Only the GitHub noreply address |
+| Emails in history | grep | Only `example.org`, `example.co.uk`, noreply addresses |
+| IP addresses in history | grep | Only `127.0.0.1`, `0.0.0.0`, and `1.1.1.1`, `2.2.2.2` as test keys of the rate limiter |
+| Hostnames in history | grep on URLs and internal-looking TLDs | Only public sites, Compose service names, `*.example`, `*.test` |
+| Home paths, `.env`, data, weights, binaries | History file list, largest blobs | None. Largest blob is `uv.lock`, 183 kB |
+| Notebook | `notebooks/ada_mini_qlora.ipynb` | No outputs, no execution counts |
+| GitHub side | Issues, PRs, releases, secrets, wiki | All empty or off |
+| trufflehog | | Not run |
+
+For Roko to judge, none is a secret:
+
+- `docs/STATUS.md` log heading "(work laptop)" (commit `5c9add7`) and
+  `docs/PLAN.md` hardware table row "Work laptop" (commit `a5646bd`) say that
+  an employer machine was used. No employer is named anywhere.
+- `CLAUDE.md` line 11 names the industry of the day job (OTT/IPTV), no company.
+- `+385 91 234 5678` in `tests/test_pii.py`, `tests/test_integration_ingest.py`
+  and a comment in `src/ada_llm/ingest/pii.py` (commit `9918559`) is a made-up
+  number in a real mobile range.
+- Actions logs and the two `eval-reports` artifacts become readable when the
+  repo is public. They hold CI-only dummy keys and model answers with titles.
+
+Dataset licenses, checked on the source pages:
+
+| Dataset | License | Data in repo | Public repo allowed |
+|---|---|---|---|
+| TVmaze API | CC BY-SA 4.0, any purpose, credit by link | No. Derived: series half of `evals/gold/retrieval.jsonl` | Yes, with credit and ShareAlike |
+| CMU Movie Summary Corpus | CC BY-SA 3.0 US by the page link. Summaries from Wikipedia, metadata from Freebase | No. Derived: movie half of `evals/gold/retrieval.jsonl` | Yes, with credit and ShareAlike |
+
+- Fixed in this session: `README.md` and `docs/DATA.md` said no data is in the
+  repo. They now mark the retrieval gold set as CC BY-SA 4.0 with credit.
+- Not verified: whether the gold questions count as adapted material at all.
+  They are labelled CC BY-SA to be safe. This is not legal advice.
+- Model licenses were not rechecked. No weights are committed.
 
 ## Deviations from the plan
 
@@ -67,6 +112,17 @@ Next steps, in order:
 - Langfuse is fed through OTLP, not its SDK. Prompt versions live in the repo.
 
 ## Log
+
+### 2026-11-30 (private laptop)
+
+- Public release check, see the section above. No history rewrite needed.
+- `README.md` rewritten for a reader who does not know the project: what Ada
+  is, architecture, run commands, eval results with caveats, what is not done.
+- `docs/DATA.md`: CMU license version, table of what is committed.
+- Ran here: `make lint test` (129 passed), `make up`, `make migrate`,
+  `make test-int` (56 passed), `cd bff && npm test` (64 passed), one
+  `retrieval search`. Not rerun: bootstrap, dataset and model fetch,
+  `make app`, kind.
 
 ### 2026-11-30 (work laptop)
 
@@ -85,6 +141,9 @@ Next steps, in order:
 - Eval gate on GitHub, first run: retrieval gate passed. The generation step
   failed because the model server key was not passed to the containers.
   Fixed, and the workflow now waits for one real completion before the evals.
+- Eval gate, second run (53 min): no errors. Local model, prompt v1, 12
+  answerable and 16 unanswerable questions: answered 0.42, cites expected
+  1.00, grounded 1.00, refusal accuracy 1.00. Fails the gate on answered rate.
 - Chunking comparison measured, see `docs/EVALS.md`.
 - Agent loop run with the local model. Added `tidy_answer`: the sentence
   limit and "first statement wins" are enforced in code.

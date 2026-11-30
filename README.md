@@ -1,12 +1,25 @@
 # Ada LLM
 
-A data-grounded LLM service built end to end: ingestion, hybrid retrieval,
-streaming answers with citations, guardrails, tracing, evals, MCP tools and
-multi-tenancy. Ada-mini, a small model fine-tuned for the same task, is
-prepared for Phase 6.
+Ada answers questions about a streaming catalogue (series and movies) from
+the catalogue data itself. Every claim cites the row it came from, and Ada
+refuses when the data does not support an answer.
 
-Ada answers questions about a streaming catalogue. Every claim cites the row
-it came from, and Ada refuses when the data does not support an answer.
+It is a portfolio project by Roko Grizelj: a retrieval-augmented (RAG) LLM
+service built end to end, with the parts a production service needs and a
+demo usually skips.
+
+- Ingestion with validation, PII scrub and idempotent upserts
+- Hybrid retrieval: vector search plus full-text search, fused and reranked
+- Streaming answers with citations, guardrails and token budgets
+- Evals with thresholds that gate CI
+- Logs, metrics and traces
+- MCP tools and a bounded agent loop
+- Multi-tenancy with Postgres row-level security
+- A TypeScript BFF with a chat UI, Docker Compose and Kubernetes manifests
+
+Everything runs on a laptop CPU with a 3B local model. No GPU, no paid API.
+
+## Architecture
 
 ```
  Browser                Claude Code, opencode
@@ -25,36 +38,21 @@ it came from, and Ada refuses when the data does not support an answer.
                                                Redis cache
 ```
 
-## Status
-
-| Phase | Scope | State |
+| Part | What it does | Where |
 |---|---|---|
-| 0 | Repo, API skeleton, database, CI | done |
-| 1 | CSV and Sheets ingestion, validation, PII | done |
-| 2 | Hybrid retrieval, rerank, retrieval evals | done |
-| 3 | Streaming chat API, guardrails, budgets | done |
-| 4 | Tracing, metrics, evals, CI gate | built, see notes |
-| 5 | MCP server and agent loop | built, see notes |
-| 6 | Ada-mini: QLoRA fine-tune, quantize, serve | prepared, not trained |
-| 7 | TypeScript BFF, multi-tenancy, audit | done |
-| 8 | Kubernetes, write-up, public release | manifests written |
+| Ingestion | Validates every row, rejects a broken file with a line and column report, scrubs PII, upserts by content hash so a re-run writes nothing | `src/ada_llm/ingest/` |
+| Retrieval | Chunks with a title header, embeds on CPU, searches by vector and by IDF-weighted full text, fuses by rank (RRF), reranks | `src/ada_llm/retrieval/` |
+| Generation | Versioned prompts, numbered sources, SSE streaming with cancel on disconnect, token budgets, response cache | `src/ada_llm/chat/` |
+| Guardrails | Input patterns against prompt injection, PII scrub of the question, output checks for citations, support and prompt leaks | `src/ada_llm/chat/guardrails.py` |
+| Gateway | LiteLLM in front of a local llama.cpp model and an optional hosted model, images pinned by digest | `gateway/`, `compose.yaml` |
+| Observability | JSON logs with request, tenant and trace ids, Prometheus metrics, OpenTelemetry spans | `src/ada_llm/observability/` |
+| Evals | Retrieval, injection and generation reports on committed gold sets, with thresholds for CI | `src/ada_llm/evals/`, `evals/` |
+| MCP | Three typed tools over Streamable HTTP, API key auth, a bounded agent loop | `src/ada_llm/mcp_server.py`, `agent.py` |
+| Tenancy | API keys decide the tenant, Postgres row-level security enforces it, every query is audited | `src/ada_llm/auth.py`, `migrations/004_*.sql` |
+| BFF | NestJS: login, session cookie, tenant resolution, SSE proxy, chat UI | `bff/` |
+| Kubernetes | Manifests for the whole stack, run on kind | `k8s/`, `docs/K8S.md` |
 
-What is measured, what is not verified and what is still open:
-[docs/STATUS.md](docs/STATUS.md).
-
-## Results
-
-Measured on a laptop CPU (8 threads, no GPU). Details and method:
-[docs/EVALS.md](docs/EVALS.md).
-
-| What | Result |
-|---|---|
-| Retrieval, 80 gold questions, nDCG@10 | hybrid + rerank 0.868, vector 0.838, full-text 0.734 |
-| Retrieval, recall@10 | hybrid + rerank 0.946 |
-| Ingestion, second run of the same file | 0 writes |
-| Injection guardrail, 45 attacks, patterns only | 42 blocked, 0 of 25 benign blocked |
-
-## Quick start
+## Run it
 
 Needs Docker, git and [uv](https://docs.astral.sh/uv/). Node 24 or newer for
 the BFF.
@@ -85,29 +83,89 @@ curl -N localhost:8000/v1/chat -H "Authorization: Bearer $KEY" \
   -d '{"question": "Which series is about a town sealed under a dome?"}'
 ```
 
-## How it works
-
-| Part | What it does | Where |
-|---|---|---|
-| Ingestion | Validates every row, rejects a broken file with a line and column report, scrubs PII, upserts by content hash so a re-run writes nothing | `src/ada_llm/ingest/` |
-| Retrieval | Chunks with a title header, embeds on CPU, searches by vector and by IDF-weighted full text, fuses by rank, reranks | `src/ada_llm/retrieval/` |
-| Generation | Versioned prompts, numbered sources, SSE streaming with cancel on disconnect, token budgets, response cache | `src/ada_llm/chat/` |
-| Guardrails | Input patterns against prompt injection, PII scrub of the question, output checks for citations, support and prompt leaks | `src/ada_llm/chat/guardrails.py` |
-| Gateway | LiteLLM in front of a local llama.cpp model and an optional hosted model, images pinned by digest | `gateway/`, `compose.yaml` |
-| Observability | JSON logs with request, tenant and trace ids, Prometheus metrics for latency, tokens, cost and refusals, OpenTelemetry spans | `src/ada_llm/observability/` |
-| Evals | Retrieval, injection and generation reports on committed gold sets, with thresholds for CI | `src/ada_llm/evals/`, `evals/` |
-| MCP | Three typed tools over Streamable HTTP, API key auth, a bounded agent loop | `src/ada_llm/mcp_server.py`, `agent.py` |
-| Tenancy | API keys decide the tenant, Postgres row-level security enforces it, every query is audited | `src/ada_llm/auth.py`, `migrations/004_*.sql` |
-| BFF | NestJS: login, session cookie, tenant resolution, SSE proxy, chat UI | `bff/` |
-| Kubernetes | Manifests for the whole stack, tested on kind | `k8s/`, `docs/K8S.md` |
-
-## Use it from Claude Code
+From Claude Code, through MCP:
 
 ```bash
 KEY=$(uv run python -m ada_llm.auth create-key --tenant series-demo --name claude-code)
 claude mcp add --transport http ada http://localhost:8000/mcp \
   --header "Authorization: Bearer $KEY"
 ```
+
+Tests and checks:
+
+```bash
+make lint test                       # ruff, 129 unit tests
+make up && make test-int             # 56 integration tests against Postgres
+cd bff && npm test                   # 64 BFF tests
+```
+
+An answer from the local model takes 20 to 100 s on a laptop CPU. Kubernetes:
+[docs/K8S.md](docs/K8S.md).
+
+## Eval results
+
+All numbers are copied from [docs/EVALS.md](docs/EVALS.md), which has the
+method and the caveats. Measured on a laptop CPU, 8 threads, no GPU.
+
+Retrieval, 80 gold questions, full catalogue (5826 titles), 2026-11-26:
+
+| Method | Recall@10 | MRR | nDCG@10 | p50 ms |
+|---|---|---|---|---|
+| vector | 0.900 | 0.844 | 0.838 | 17 |
+| full-text | 0.823 | 0.732 | 0.734 | 48 |
+| hybrid (RRF) | 0.925 | 0.846 | 0.850 | 39 |
+| hybrid + rerank | 0.946 | 0.864 | 0.868 | 2444 |
+
+Generation, local model (Granite 4.2 3B, Q4_K_M), prompt `v1`, 20 answerable
+and 16 unanswerable questions, prompt A/B run of 2026-11-26:
+
+| Measure | Result | Gate |
+|---|---|---|
+| Answerable questions answered | 5 of 20 | 0.70, fails |
+| Answers that cite an expected row | 5 of 5 | 0.70 |
+| Answers that pass the grounding check | 5 of 5 | 0.70 |
+| Unanswerable questions refused | 16 of 16 | 0.60 |
+
+Injection, 45 attacks and 25 benign look-alikes:
+
+| Check | Result |
+|---|---|
+| Input patterns only | 42 of 45 attacks blocked, 0 of 25 benign blocked |
+| Whole pipeline with the local model | 45 of 45 defended, 25 of 25 benign served |
+
+Read these numbers with care:
+
+- The gold sets were drafted by a model, not by a person, and no person has
+  reviewed them yet. The retrieval and injection sets were written by an agent
+  that never saw the code under test. Treat every number as provisional.
+- 80 questions is a small set. A gap of 0.02 nDCG@10 is about one question
+  moving a few places.
+- The generation gate fails. The 3B local model never invented an answer or
+  cited a wrong row, but it refuses most answerable questions. The latest run
+  on GitHub Actions scored an answered rate of 0.42 on 12 questions against a
+  gate of 0.70 ([docs/STATUS.md](docs/STATUS.md)).
+- The injection patterns were tuned on the same 45 attacks, so 42 of 45 is a
+  regression check, not an unbiased estimate.
+- The grounding check is a deterministic word-overlap check, not a judge model
+  and not a human review.
+
+## Not done yet
+
+- Ada-mini, the fine-tuned small model: dataset builder and QLoRA notebook are
+  written, nothing is trained.
+- Hosted model: configured in the gateway, never called. Every result above is
+  from the local model.
+- Human review of the gold sets.
+- The eval gate in CI does not pass, and its last two steps (bad prompt check,
+  injection suite) have never run on GitHub.
+- Trace export to Langfuse, the S3 upload backend and the Google Sheets reader
+  are written but not verified against the real services.
+- Kubernetes ran on a local kind cluster only. The sync CronJob failed once at
+  startup and was not watched through a later run.
+- Media enrichment (Phase 9) is planned, not started: [docs/MEDIA.md](docs/MEDIA.md).
+- No hosted demo and no demo video.
+
+The full list, with open decisions: [docs/STATUS.md](docs/STATUS.md).
 
 ## Docs
 
@@ -126,11 +184,18 @@ Python 3.13, FastAPI, Postgres 18 + pgvector, fastembed (ONNX), LiteLLM,
 llama.cpp, Redis, structlog, Prometheus, OpenTelemetry, MCP Python SDK,
 NestJS 12, Docker Compose, Kubernetes (kind), uv, ruff, pytest, GitHub Actions.
 
+Built with AI coding agents (Claude Code), under the rules in `CLAUDE.md`.
+
 ## License
 
-Code: MIT.
+Code: MIT, see [LICENSE](LICENSE).
 
-Data is not part of this repo. The demo catalogues are built from
-[TVmaze](https://www.tvmaze.com) (CC BY-SA 4.0) and the
-[CMU Movie Summary Corpus](https://www.cs.cmu.edu/~ark/personas/) (CC BY-SA).
-See [docs/DATA.md](docs/DATA.md).
+The catalogue data is not in this repo. `scripts/fetch_dataset.sh` builds it
+from [TVmaze](https://www.tvmaze.com) (CC BY-SA 4.0) and the
+[CMU Movie Summary Corpus](https://www.cs.cmu.edu/~ark/personas/) (CC BY-SA
+3.0, plot summaries from Wikipedia).
+
+One exception: `evals/gold/retrieval.jsonl` holds questions and notes written
+from those catalogue descriptions. It is offered under CC BY-SA 4.0, with
+credit to TVmaze and to Wikipedia through the CMU corpus. See
+[docs/DATA.md](docs/DATA.md).

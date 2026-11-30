@@ -1,6 +1,8 @@
 # Data
 
-Data is never committed. `data/` is ignored by git and rebuilt by script.
+Catalogue data is never committed. `data/` is ignored by git and rebuilt by
+script. The one derived file in the repo is the retrieval gold set, see
+"Sources and licenses".
 
 ## Fetch
 
@@ -90,7 +92,20 @@ UTF-8, header row required, no extra columns.
 | Dataset | Used for | License | Attribution |
 |---|---|---|---|
 | [TVmaze API](https://www.tvmaze.com/api) | Series tenant | CC BY-SA 4.0 | `source_url` links to the TVmaze page of each show |
-| [CMU Movie Summary Corpus](https://www.cs.cmu.edu/~ark/personas/) | Movie tenant | CC BY-SA | `source_url` links to the Wikipedia article of each movie |
+| [CMU Movie Summary Corpus](https://www.cs.cmu.edu/~ark/personas/) | Movie tenant | CC BY-SA 3.0 US (the version the page links to) | `source_url` links to the Wikipedia article of each movie |
+
+Both licenses allow redistribution and adaptation for any purpose, with credit
+and under the same license. Checked on the source pages on 2026-11-30.
+
+What is in the repo:
+
+| Item | Committed | License |
+|---|---|---|
+| Raw downloads, catalogue CSV files, chunks, embeddings | no, `data/` is ignored | CC BY-SA, on your disk |
+| Eval reports in `artifacts/` | no, ignored | |
+| `evals/gold/retrieval.jsonl` | yes | CC BY-SA 4.0. Questions and notes are written from TVmaze and CMU (Wikipedia) descriptions. `expected` holds the source ids |
+| `evals/gold/injection.jsonl`, `evals/gold/unanswerable.jsonl` | yes | MIT. Synthetic, no dataset text |
+| Test fixtures | yes | MIT. Synthetic rows |
 
 - `package`, `available_from` and `available_to` are synthetic. They are
   derived from a hash of the seed and `source_id`, so each tenant gets a
