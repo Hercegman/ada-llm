@@ -2,45 +2,60 @@
 
 Last updated: 2026-12-03
 
-## 0. Built so far (slice 1, 2026-12-03)
+## 0. Built so far (slices 1 and 2, 2026-12-03)
 
-Speech first, vision later. The slice covers what newsroom work needs:
-transcripts, chapters, summaries, subtitles and translated subtitles, plus scene
-search.
+Speech and vision. Covers what newsroom work needs: transcripts, chapters,
+summaries, subtitles and translated subtitles, shot captions, and search over
+what is said and what is seen.
 
-| Stage | Built | Notes |
-|---|---|---|
-| fetch | yes | `media/sources.toml`, license manifest, reference subtitles and texts |
-| probe | yes | ffprobe |
-| asr | yes | faster-whisper, int8, CPU |
-| subtitles | yes | SRT and WebVTT: 2 lines of 42 characters, 1 to 7 s per cue |
-| translate | yes, not run | LLM, batches of 40 cues, timing copied, line count validated |
-| chapters | yes, not run | LLM, JSON validated, one retry with the error |
-| summary | yes, not run | LLM, summary and keywords from the chapters |
-| scenes | yes | 45 to 60 s windows cut at pauses, with chapter title |
-| index, search | yes, not run against the database | `media_*` tables with RLS, hybrid search |
-| MCP | yes | `find_scene`, `get_chapters` |
-| shots, keyframes, captions | no | next slice |
+| Stage | Notes |
+|---|---|
+| fetch | `media/sources.toml`, license manifest, reference subtitles and texts |
+| probe | ffprobe |
+| asr | faster-whisper, int8, CPU, VAD off |
+| subtitles | SRT and WebVTT: 2 lines of 42 characters, 1 to 7 s per cue |
+| translate | LLM, batches of 40 cues, timing copied, line count validated |
+| chapters | LLM, JSON validated, one retry with the error |
+| summary | LLM, summary and keywords from the chapters |
+| shots | ffmpeg scene score above 0.3 on a 320 px copy, cuts closer than 1 s dropped |
+| keyframes | middle of each shot, plus one every 30 s in long shots, 512 px JPEG |
+| captions | vision LLM, 8 frames per call, one sentence per frame in the spoken language and every translation target |
+| scenes | speech windows of 45 to 60 s with chapter title and translated text, plus one doc per captioned keyframe |
+| index, search | `media_*` tables with RLS, hybrid search, `kind` = speech or shot |
+| MCP | `find_scene`, `get_chapters` |
+| view | local page: player, subtitles, chapters, shots, search |
 
 Deviations from the plan below:
 
 - Stage state is on disk: artifacts in `data/media/<id>/artifacts/`, events in
-  `runs.jsonl`. Postgres holds only what the request path reads. The cache key
-  rules are as planned.
-- Two stages added: `subtitles` and `translate`. Translation is scored with chrF
-  against the human Croatian subtitles of Tears of Steel.
-- Scene search uses its own multilingual embedding model and the `simple`
-  full-text config, because the media tenant has Croatian content.
+  `runs.jsonl`. Postgres holds only what the request path reads.
+- Two stages added: `subtitles` and `translate`.
+- Shots come from ffmpeg's scene score, not PySceneDetect: no new dependency,
+  good enough on the test titles. Boundary F1 is not measured yet.
+- Captions come from the hosted model through the gateway, not a small local
+  VLM: no GPU on either laptop. About 0.02 USD for a 12 minute film.
+- Captions are separate search docs. Appended to a speech window they were
+  cut off: the embedding model reads only the first 128 tokens. Visual
+  queries went from hit@1 0.42 to 0.83 (`docs/EVALS.md`).
 
 ```bash
 uv sync --extra media
 uv run python -m ada_llm.media fetch
 uv run python -m ada_llm.media run --until subtitles     # no model needed
 uv run python -m ada_llm.media run                       # needs the gateway
-uv run python -m ada_llm.media eval
+uv run python -m ada_llm.media eval                      # WER, chrF
 uv run python -m ada_llm.media index --tenant media-demo
+uv run python -m ada_llm.media eval-search --tenant media-demo --misses
 uv run python -m ada_llm.media search --tenant media-demo "robot attacks the church"
+uv run python -m ada_llm.media view --tenant media-demo  # http://127.0.0.1:8765
 ```
+
+Known issues:
+
+- Whisper without VAD invents "We'll be right back" and "Thank you" over the
+  end credits music of Tears of Steel.
+- Names: "Borut Pahor" was recognised as "Pakorom", so a name query misses.
+- The viewer has no authentication. It is for a demo on one machine.
 
 ## 1. Why
 

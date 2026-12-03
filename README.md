@@ -162,8 +162,10 @@ Read these numbers with care:
   are written but not verified against the real services.
 - Kubernetes ran on a local kind cluster only. The sync CronJob failed once at
   startup and was not watched through a later run.
-- Media enrichment (Phase 9): speech stages built and measured, LLM stages and
-  scene search not yet run end to end: [docs/MEDIA.md](docs/MEDIA.md).
+- Media enrichment (Phase 9) runs end to end on four public titles: Croatian
+  ASR WER 0.126, subtitle translation chrF 56.6, scene search over speech and
+  shot captions hit@1 0.72 on a 64 query gold set. Shot boundaries and
+  captions are not scored yet: [docs/MEDIA.md](docs/MEDIA.md).
 - No hosted demo and no demo video.
 
 The full list, with open decisions: [docs/STATUS.md](docs/STATUS.md).

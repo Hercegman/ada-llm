@@ -2,7 +2,8 @@ r"""Run the media stages for one item, in order, reusing cached results.
 
     probe -> asr -> subtitles -> translate
               \-> chapters -> summary
-              \-> scenes (asr + chapters)
+          \-> shots -> keyframes -> captions
+    scenes (asr + chapters + translate, plus one doc per captioned shot)
 
 The stage graph is small and fixed, so it is plain data, not a workflow engine.
 """
@@ -16,11 +17,11 @@ from pathlib import Path
 from typing import Any
 
 from ada_llm.chat.llm import ChatModel
-from ada_llm.media import enrich
+from ada_llm.media import enrich, visual
 from ada_llm.media.asr import Transcriber, probe
 from ada_llm.media.cache import Artifact, ArtifactStore, RunLog, stage_key
 from ada_llm.media.fetch import media_path
-from ada_llm.media.scenes import build_scenes
+from ada_llm.media.scenes import build_scenes, shot_docs
 from ada_llm.media.sources import MediaSource
 from ada_llm.media.subtitles import CueRules, cues_from_segments, to_srt, to_vtt
 from ada_llm.media.types import chapters_from, cues_from, dump, segments_from
@@ -32,7 +33,10 @@ DEPENDS: dict[str, tuple[str, ...]] = {
     "translate": ("subtitles",),
     "chapters": ("asr",),
     "summary": ("chapters",),
-    "scenes": ("asr", "chapters"),
+    "shots": ("probe",),
+    "keyframes": ("shots",),
+    "captions": ("keyframes", "asr"),
+    "scenes": ("asr", "chapters", "translate", "shots", "captions"),
 }
 STAGES = tuple(DEPENDS)
 LLM_STAGES = {"chapters", "summary", "translate"}
@@ -48,9 +52,18 @@ class MediaConfig:
     summary_prompt: str = "v1"
     translate_prompt: str = "v1"
     translate_to: tuple[str, ...] = ("hr",)
+    shot_threshold: float = 0.3
+    shot_min_s: float = 1.0
+    keyframe_every_s: float = 30.0
+    keyframe_width: int = 512
+    captions_prompt: str = "v1"
     scene_target_s: float = 45.0
     scene_max_s: float = 60.0
     cue_rules: CueRules = field(default_factory=CueRules)
+
+    def caption_languages(self, language: str) -> list[str]:
+        """Captions are written in the spoken language and every translation target."""
+        return list(dict.fromkeys([language, *self.translate_to]))
 
     def for_stage(self, stage: str, language: str) -> dict[str, Any]:
         """Only what changes a stage's output goes into its cache key."""
@@ -70,6 +83,13 @@ class MediaConfig:
             },
             "chapters": {"model": self.llm_model, "prompt": self.chapters_prompt},
             "summary": {"model": self.llm_model, "prompt": self.summary_prompt},
+            "shots": {"threshold": self.shot_threshold, "min_s": self.shot_min_s},
+            "keyframes": {"every_s": self.keyframe_every_s, "width": self.keyframe_width},
+            "captions": {
+                "model": self.llm_model,
+                "prompt": self.captions_prompt,
+                "languages": self.caption_languages(language),
+            },
             "scenes": {"target_s": self.scene_target_s, "max_s": self.scene_max_s},
         }[stage]
 
@@ -177,14 +197,78 @@ async def _summary(ctx: Context, inputs: dict[str, Any]):
     return data, _usage(calls)
 
 
+# Audio only files may carry cover art as a still image "video" stream.
+STILL_CODECS = {None, "mjpeg", "png", "bmp", "gif"}
+
+
+async def _shots(ctx: Context, inputs: dict[str, Any]):
+    info = inputs["probe"]
+    if info.get("video_codec") in STILL_CODECS:
+        return [], {"video": False}
+    shots = await asyncio.to_thread(
+        visual.detect_shots,
+        ctx.media,
+        info["duration_s"],
+        threshold=ctx.config.shot_threshold,
+        min_shot_s=ctx.config.shot_min_s,
+    )
+    return dump(shots), {"shots": len(shots)}
+
+
+def keyframe_dir(ctx: Context) -> Path:
+    return ctx.out_dir.parent / "keyframes"
+
+
+async def _keyframes(ctx: Context, inputs: dict[str, Any]):
+    shots = [visual.Shot(s["start"], s["end"]) for s in inputs["shots"]]
+    times = visual.keyframe_times(shots, ctx.config.keyframe_every_s)
+    frames = await asyncio.to_thread(
+        visual.extract_keyframes,
+        ctx.media,
+        times,
+        keyframe_dir(ctx),
+        width=ctx.config.keyframe_width,
+    )
+    return dump(frames), {"keyframes": len(frames)}
+
+
+async def _captions(ctx: Context, inputs: dict[str, Any]):
+    frames = [visual.Keyframe(f["t"], f["shot"], f["file"]) for f in inputs["keyframes"]]
+    if not frames:
+        return [], {}
+    llm = _need_llm(ctx)
+    calls = enrich.CallLog()
+    captions = await visual.caption_keyframes(
+        llm,
+        frames,
+        keyframe_dir(ctx),
+        languages=ctx.config.caption_languages(inputs["asr"]["language"]),
+        model=ctx.config.llm_model,
+        prompt_version=ctx.config.captions_prompt,
+        log=calls,
+    )
+    return captions, _usage(calls)
+
+
 async def _scenes(ctx: Context, inputs: dict[str, Any]):
+    chapters = chapters_from(inputs["chapters"])
     scenes = build_scenes(
         segments_from(inputs["asr"]["segments"]),
-        chapters_from(inputs["chapters"]),
+        chapters,
+        translations=[cues_from(rows) for rows in inputs["translate"].values()],
         target_s=ctx.config.scene_target_s,
         max_s=ctx.config.scene_max_s,
     )
-    return dump(scenes), {}
+    meta = ("t", "shot", "file")
+    shots = shot_docs(
+        [(s["start"], s["end"]) for s in inputs["shots"]],
+        [
+            (c["t"], c["shot"], " / ".join(v for k, v in c.items() if k not in meta))
+            for c in inputs["captions"]
+        ],
+        chapters,
+    )
+    return dump(scenes + shots), {"speech": len(scenes), "shots": len(shots)}
 
 
 def _usage(calls: enrich.CallLog) -> dict[str, Any]:
@@ -202,6 +286,9 @@ RUNNERS: dict[str, StageFn] = {
     "translate": _translate,
     "chapters": _chapters,
     "summary": _summary,
+    "shots": _shots,
+    "keyframes": _keyframes,
+    "captions": _captions,
     "scenes": _scenes,
 }
 

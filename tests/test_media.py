@@ -198,6 +198,14 @@ def test_stage_key_changes_with_config_and_upstream():
     assert base != stage_key("sha", "asr", {"model": "small"}, {"probe": "k2"})
 
 
+def test_scenes_carry_the_translation_of_their_own_window():
+    segments = [Segment(0, 30, "countdown starts"), Segment(70, 90, "abort")]
+    cues = [Cue(5, 8, "odbrojavanje\npočinje"), Cue(72, 75, "prekid")]
+    scenes = build_scenes(segments, translations=[cues], target_s=20, max_s=60)
+    assert [s.translated for s in scenes] == ["odbrojavanje počinje", "prekid"]
+    assert scene_text("Film", scenes[0]).endswith("countdown starts\nodbrojavanje počinje")
+
+
 def test_plan_pulls_in_dependencies_in_order():
     assert plan(["summary"]) == ["probe", "asr", "chapters", "summary"]
     assert plan(["translate", "scenes"]) == [
@@ -206,6 +214,9 @@ def test_plan_pulls_in_dependencies_in_order():
         "subtitles",
         "translate",
         "chapters",
+        "shots",
+        "keyframes",
+        "captions",
         "scenes",
     ]
     with pytest.raises(ValueError):
@@ -339,3 +350,85 @@ def test_wikitext_to_plain():
         "[[Kategorija:Bajke]]\n{|\n| tablica\n|}\nKraj &amp; to."
     )
     assert to_plain(raw) == "Zašao neki momak u šumu.\nKraj & to."
+
+
+def test_search_eval_counts_a_hit_only_in_the_right_title_and_time():
+    from ada_llm.media.search_eval import GoldQuery, first_relevant, summarize
+
+    gold = GoldQuery("m1", "cross", "q", "film", 50.0, 63.0)
+    assert first_relevant(gold, [("other", 50, 63), ("film", 0, 45), ("film", 45, 60)]) == 3
+    assert first_relevant(gold, [("film", 0, 50)]) is None  # touching is not overlapping
+    scores = summarize({"a": ("cross", 1), "b": ("cross", 2), "c": ("lexical", None)}, 5)
+    assert scores["all"] == {"n": 3, "hit@1": 0.333, "hit@5": 0.667, "mrr@5": 0.5}
+    assert scores["cross"]["mrr@5"] == 0.75
+
+
+def test_viewer_serves_subtitles_as_vtt_and_refuses_unknown_items(tmp_path):
+    from starlette.testclient import TestClient
+
+    from ada_llm.config import Settings
+    from ada_llm.media.viewer import build_app
+
+    sources = tmp_path / "sources.toml"
+    sources.write_text(
+        '[[item]]\nid = "film"\ntitle = "Film"\nlanguage = "en"\npage_url = "p"\n'
+        'media_url = "https://example.org/film.mp4"\nlicense = "CC BY"\nattribution = "x"\n'
+    )
+    out = tmp_path / "media" / "film" / "out"
+    out.mkdir(parents=True)
+    (out / "mt.hr.srt").write_text("1\n00:00:01,000 --> 00:00:02,500\nBok\n", encoding="utf-8")
+    settings = Settings(media_dir=str(tmp_path / "media"), media_sources=str(sources))
+    client = TestClient(build_app(settings, "t", MediaConfig()))
+    vtt = client.get("/subs/film/mt.hr.vtt")
+    assert vtt.status_code == 200
+    assert vtt.text.startswith("WEBVTT") and "00:00:01.000 --> 00:00:02.500" in vtt.text
+    assert client.get("/subs/film/xx.hr.vtt").status_code == 404
+    assert client.get("/media/../../etc/passwd").status_code == 404
+    assert client.get("/media/nope").status_code == 404
+    assert client.get("/api/items").json() == []  # not fetched yet: left out
+
+
+def test_cuts_closer_than_the_minimum_are_not_new_shots():
+    from ada_llm.media.visual import Shot, shots_from_cuts
+
+    shots = shots_from_cuts([5.0, 5.4, 20.0, 29.6], 30.0, 1.0)
+    assert shots == [Shot(0.0, 5.0), Shot(5.0, 20.0), Shot(20.0, 30.0)]
+
+
+def test_long_shots_get_a_keyframe_every_interval():
+    from ada_llm.media.visual import Shot, keyframe_times
+
+    times = keyframe_times([Shot(0, 10), Shot(10, 100)], every_s=30)
+    assert times == [(5.0, 0), (25.0, 1), (55.0, 1), (85.0, 1)]
+
+
+def test_captions_need_every_language_and_the_right_numbering():
+    from ada_llm.media.visual import validate_captions
+
+    ok = {"captions": [{"n": 1, "en": "A robot.", "hr": "Robot."}]}
+    assert validate_captions(ok, count=1, languages=["en", "hr"]) == [
+        {"en": "A robot.", "hr": "Robot."}
+    ]
+    with pytest.raises(ValueError):
+        validate_captions(
+            {"captions": [{"n": 1, "en": "A robot."}]}, count=1, languages=["en", "hr"]
+        )
+    with pytest.raises(ValueError):
+        validate_captions(
+            {"captions": [{"n": 2, "en": "x", "hr": "y"}]}, count=1, languages=["en", "hr"]
+        )
+
+
+def test_every_captioned_keyframe_becomes_its_own_shot_doc():
+    from ada_llm.media.scenes import shot_docs
+
+    chapters = [Chapter(0, 100, "Attack", "")]
+    docs = shot_docs(
+        [(0, 10), (10, 100)], [(5, 0, "a sniper"), (25, 1, "a robot"), (55, 1, "smoke")], chapters
+    )
+    assert [(d.start, d.end, d.text, d.kind) for d in docs] == [
+        (0, 10, "a sniper", "shot"),
+        (10, 55, "a robot", "shot"),
+        (55, 100, "smoke", "shot"),
+    ]
+    assert scene_text("Film", docs[0]) == "Film | Attack\na sniper"

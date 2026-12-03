@@ -1,0 +1,64 @@
+{"id": "m001", "tenant": "media-demo", "type": "lexical", "query": "zmija se pretvori u djevojku", "source_id": "suma-striborova", "start": 50, "end": 163, "note": "snake becomes a girl"}
+{"id": "m002", "tenant": "media-demo", "type": "paraphrase", "query": "momak iz šume dovede ženu koja je zapravo guja", "source_id": "suma-striborova", "start": 50, "end": 221, "note": "youth brings home the snake bride"}
+{"id": "m003", "tenant": "media-demo", "type": "paraphrase", "query": "majka posumnja da je nevjesta zmija i sin se naljuti", "source_id": "suma-striborova", "start": 164, "end": 221, "note": "mother suspects the bride"}
+{"id": "m004", "tenant": "media-demo", "type": "paraphrase", "query": "starica po zimi mora po snijeg na liticu", "source_id": "suma-striborova", "start": 222, "end": 280, "note": "snow from the cliff"}
+{"id": "m005", "tenant": "media-demo", "type": "lexical", "query": "galeb ispusti ribu pred baku", "source_id": "suma-striborova", "start": 282, "end": 338, "note": "gull drops the fish"}
+{"id": "m006", "tenant": "media-demo", "type": "paraphrase", "query": "siromašna djevojčica s lučima i pokrpani rukav", "source_id": "suma-striborova", "start": 338, "end": 394, "note": "girl with kindling"}
+{"id": "m007", "tenant": "media-demo", "type": "lexical", "query": "domaći se javljaju iz kuhinje noću", "source_id": "suma-striborova", "start": 395, "end": 453, "note": "house spirits appear"}
+{"id": "m008", "tenant": "media-demo", "type": "paraphrase", "query": "mali duhovi plešu kolo po ognjištu i prosipaju brašno", "source_id": "suma-striborova", "start": 453, "end": 501, "note": "spirits dance"}
+{"id": "m009", "tenant": "media-demo", "type": "paraphrase", "query": "baka moli domaće da pokažu snahin jezik", "source_id": "suma-striborova", "start": 501, "end": 557, "note": "asks the spirits for help"}
+{"id": "m010", "tenant": "media-demo", "type": "lexical", "query": "Malik Tintilinić", "source_id": "suma-striborova", "start": 558, "end": 670, "note": "the little spirit"}
+{"id": "m011", "tenant": "media-demo", "type": "paraphrase", "query": "snaha se opeče na vratima kuhinje", "source_id": "suma-striborova", "start": 558, "end": 670, "note": "daughter in law hurt at the door"}
+{"id": "m012", "tenant": "media-demo", "type": "lexical", "query": "svračja jaja podmetnuta pod kokoš", "source_id": "suma-striborova", "start": 671, "end": 729, "note": "magpie eggs"}
+{"id": "m013", "tenant": "media-demo", "type": "paraphrase", "query": "snaha isplazi zmijski jezik pred cijelim selom", "source_id": "suma-striborova", "start": 730, "end": 782, "note": "tongue revealed"}
+{"id": "m014", "tenant": "media-demo", "type": "paraphrase", "query": "sin otjera majku iz kuće", "source_id": "suma-striborova", "start": 782, "end": 840, "note": "son drives mother out"}
+{"id": "m015", "tenant": "media-demo", "type": "paraphrase", "query": "baka se grije na vatri u snijegu usred noći", "source_id": "suma-striborova", "start": 842, "end": 890, "note": "fire in the snow"}
+{"id": "m016", "tenant": "media-demo", "type": "paraphrase", "query": "domaći predlože da odu starješini po savjet", "source_id": "suma-striborova", "start": 890, "end": 942, "note": "go to Stribor"}
+{"id": "m017", "tenant": "media-demo", "type": "lexical", "query": "jelen i dvanaest vjeverica", "source_id": "suma-striborova", "start": 942, "end": 1001, "note": "deer and squirrels"}
+{"id": "m018", "tenant": "media-demo", "type": "paraphrase", "query": "Stribor sjedi pred dvorom u crvenoj kabanici", "source_id": "suma-striborova", "start": 1001, "end": 1059, "note": "Stribor"}
+{"id": "m019", "tenant": "media-demo", "type": "paraphrase", "query": "ponuda da opet bude mlada", "source_id": "suma-striborova", "start": 1059, "end": 1168, "note": "offer of youth"}
+{"id": "m020", "tenant": "media-demo", "type": "paraphrase", "query": "baka bira sina umjesto mladosti", "source_id": "suma-striborova", "start": 1059, "end": 1168, "note": "choice"}
+{"id": "m021", "tenant": "media-demo", "type": "paraphrase", "query": "sin moli oprost i ženi se dobrom djevojkom", "source_id": "suma-striborova", "start": 1168, "end": 1200, "note": "happy ending"}
+{"id": "m022", "tenant": "media-demo", "type": "lexical", "query": "LibriVox snimka u javnoj domeni", "source_id": "suma-striborova", "start": 0, "end": 50, "note": "intro"}
+{"id": "m023", "tenant": "media-demo", "type": "lexical", "query": "banalnost zla Hannah Arendt", "source_id": "govor-milanovic-rab-2023", "start": 59, "end": 169, "note": "Arendt"}
+{"id": "m024", "tenant": "media-demo", "type": "paraphrase", "query": "suđenje Eichmannu", "source_id": "govor-milanovic-rab-2023", "start": 114, "end": 169, "note": "Eichmann trial"}
+{"id": "m025", "tenant": "media-demo", "type": "paraphrase", "query": "tko su bili talijanski časnici koji su čuvali logor", "source_id": "govor-milanovic-rab-2023", "start": 169, "end": 283, "note": "Italian officers"}
+{"id": "m026", "tenant": "media-demo", "type": "paraphrase", "query": "više mrtvih nego u Buchenwaldu", "source_id": "govor-milanovic-rab-2023", "start": 224, "end": 283, "note": "Buchenwald"}
+{"id": "m027", "tenant": "media-demo", "type": "paraphrase", "query": "izbjeglice iz Kraljevice dovedene na Rab", "source_id": "govor-milanovic-rab-2023", "start": 283, "end": 342, "note": "Kraljevica"}
+{"id": "m028", "tenant": "media-demo", "type": "paraphrase", "query": "opasno je o žrtvama govoriti kao o brojkama", "source_id": "govor-milanovic-rab-2023", "start": 342, "end": 443, "note": "numbers"}
+{"id": "m029", "tenant": "media-demo", "type": "paraphrase", "query": "predsjednik se obraća predsjednici Slovenije i preživjelima", "source_id": "govor-milanovic-rab-2023", "start": 0, "end": 59, "note": "greeting"}
+{"id": "m030", "tenant": "media-demo", "type": "lexical", "query": "Borut Pahor", "source_id": "govor-milanovic-rab-2023", "start": 169, "end": 224, "note": "Pahor"}
+{"id": "m031", "tenant": "media-demo", "type": "paraphrase", "query": "pozdrav gostima iz Italije, Slovenije i BiH", "source_id": "govor-habulin-rab-2023", "start": 48, "end": 95, "note": "guests"}
+{"id": "m032", "tenant": "media-demo", "type": "paraphrase", "query": "paljenje sela i deportacije pod talijanskom okupacijom", "source_id": "govor-habulin-rab-2023", "start": 95, "end": 155, "note": "repression"}
+{"id": "m033", "tenant": "media-demo", "type": "paraphrase", "query": "djeca umirala od gladi u logoru", "source_id": "govor-habulin-rab-2023", "start": 155, "end": 214, "note": "children"}
+{"id": "m034", "tenant": "media-demo", "type": "lexical", "query": "Jasenovac", "source_id": "govor-habulin-rab-2023", "start": 216, "end": 271, "note": "Jasenovac comparison"}
+{"id": "m035", "tenant": "media-demo", "type": "paraphrase", "query": "logor treba ući u udžbenike povijesti", "source_id": "govor-habulin-rab-2023", "start": 271, "end": 322, "note": "textbooks"}
+{"id": "m036", "tenant": "media-demo", "type": "paraphrase", "query": "suradnja antifašista protiv povijesnog revizionizma", "source_id": "govor-habulin-rab-2023", "start": 322, "end": 364, "note": "revisionism"}
+{"id": "m037", "tenant": "media-demo", "type": "paraphrase", "query": "skup u spomen na stradale u Kamporu", "source_id": "govor-habulin-rab-2023", "start": 0, "end": 95, "note": "opening"}
+{"id": "m038", "tenant": "media-demo", "type": "lexical", "query": "robot hand", "source_id": "tears-of-steel", "start": 0, "end": 45, "note": "robot hand"}
+{"id": "m039", "tenant": "media-demo", "type": "paraphrase", "query": "she accuses him of being scared of her prosthetic", "source_id": "tears-of-steel", "start": 0, "end": 45, "note": "argument"}
+{"id": "m040", "tenant": "media-demo", "type": "lexical", "query": "memory synced and locked", "source_id": "tears-of-steel", "start": 50, "end": 63, "note": "memory sync"}
+{"id": "m041", "tenant": "media-demo", "type": "paraphrase", "query": "you are a rock star, are you ready", "source_id": "tears-of-steel", "start": 150, "end": 209, "note": "pep talk"}
+{"id": "m042", "tenant": "media-demo", "type": "paraphrase", "query": "remind her what love is", "source_id": "tears-of-steel", "start": 210, "end": 249, "note": "direction"}
+{"id": "m043", "tenant": "media-demo", "type": "paraphrase", "query": "we have to abort the mission", "source_id": "tears-of-steel", "start": 325, "end": 509, "note": "abort"}
+{"id": "m044", "tenant": "media-demo", "type": "paraphrase", "query": "the world has changed and maybe we can too", "source_id": "tears-of-steel", "start": 519, "end": 567, "note": "ending"}
+{"id": "m045", "tenant": "media-demo", "type": "cross", "query": "glavni motor se pali i odbrojavanje", "source_id": "tears-of-steel", "start": 0, "end": 45, "note": "engine start countdown"}
+{"id": "m046", "tenant": "media-demo", "type": "cross", "query": "ti si kreten Tome", "source_id": "tears-of-steel", "start": 0, "end": 45, "note": "you're a jerk"}
+{"id": "m047", "tenant": "media-demo", "type": "cross", "query": "memorija robota je sinkronizirana", "source_id": "tears-of-steel", "start": 50, "end": 63, "note": "memory sync"}
+{"id": "m048", "tenant": "media-demo", "type": "cross", "query": "svijet se promijenio, možda se i mi možemo promijeniti", "source_id": "tears-of-steel", "start": 519, "end": 567, "note": "ending"}
+{"id": "m049", "tenant": "media-demo", "type": "cross", "query": "kapetane, moramo prekinuti", "source_id": "tears-of-steel", "start": 463, "end": 509, "note": "captain abort"}
+{"id": "m050", "tenant": "media-demo", "type": "cross", "query": "pokaži joj što je ljubav", "source_id": "tears-of-steel", "start": 210, "end": 249, "note": "love"}
+{"id": "m051", "tenant": "media-demo", "type": "cross", "query": "the old woman refuses to become young again", "source_id": "suma-striborova", "start": 1059, "end": 1168, "note": "refuses youth"}
+{"id": "m052", "tenant": "media-demo", "type": "cross", "query": "Italian officers at the concentration camp", "source_id": "govor-milanovic-rab-2023", "start": 169, "end": 283, "note": "officers"}
+{"id": "m053", "tenant": "media-demo", "type": "visual", "query": "snajperist nišani puškom s kamene ograde", "source_id": "tears-of-steel", "start": 80, "end": 120, "note": "sniper on the balustrade"}
+{"id": "m054", "tenant": "media-demo", "type": "visual", "query": "man hanging from a rope inside a cathedral", "source_id": "tears-of-steel", "start": 154, "end": 158, "note": "rope in the cathedral"}
+{"id": "m055", "tenant": "media-demo", "type": "visual", "query": "naslov filma na tamnom ekranu", "source_id": "tears-of-steel", "start": 65, "end": 69, "note": "title card"}
+{"id": "m056", "tenant": "media-demo", "type": "visual", "query": "natpis 40 godina kasnije nad ruševinama", "source_id": "tears-of-steel", "start": 42, "end": 46, "note": "40 YEARS LATER"}
+{"id": "m057", "tenant": "media-demo", "type": "visual", "query": "rocket engines firing white exhaust", "source_id": "tears-of-steel", "start": 14, "end": 18, "note": "engines"}
+{"id": "m058", "tenant": "media-demo", "type": "visual", "query": "dvoje sjedi ispod natpisa SIMULATION READY", "source_id": "tears-of-steel", "start": 53, "end": 57, "note": "simulation sign"}
+{"id": "m059", "tenant": "media-demo", "type": "visual", "query": "veliki robot među krovovima", "source_id": "tears-of-steel", "start": 333, "end": 337, "note": "robot on the rooftops"}
+{"id": "m060", "tenant": "media-demo", "type": "visual", "query": "zlatni toranj s robotskim figurama", "source_id": "tears-of-steel", "start": 438, "end": 442, "note": "golden tower"}
+{"id": "m061", "tenant": "media-demo", "type": "visual", "query": "two robots among green vines", "source_id": "tears-of-steel", "start": 465, "end": 469, "note": "robots and vines"}
+{"id": "m062", "tenant": "media-demo", "type": "visual", "query": "ploča s natpisom CANDID UNDERSTATEMENT", "source_id": "tears-of-steel", "start": 366, "end": 370, "note": "chalkboard"}
+{"id": "m063", "tenant": "media-demo", "type": "visual", "query": "odjavna špica, direktor fotografije", "source_id": "tears-of-steel", "start": 590, "end": 735, "note": "credits"}
+{"id": "m064", "tenant": "media-demo", "type": "visual", "query": "donja traka s imenom predsjednika SABA Hrvatske", "source_id": "govor-habulin-rab-2023", "start": 12, "end": 16, "note": "lower third"}

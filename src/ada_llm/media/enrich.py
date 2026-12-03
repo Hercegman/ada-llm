@@ -73,7 +73,7 @@ def parse_json(text: str) -> dict[str, Any]:
 async def _ask_json(
     llm: ChatModel,
     system: str,
-    user: str,
+    user: str | list[dict[str, Any]],
     validate,
     *,
     model: str,

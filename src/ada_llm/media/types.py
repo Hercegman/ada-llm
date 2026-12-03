@@ -38,6 +38,11 @@ class SceneDoc:
     end: float
     text: str
     chapter: str = ""
+    # Machine translation of the same words, so a query in another language
+    # matches too. Empty when the title was not translated.
+    translated: str = ""
+    # "speech": a window of what is said. "shot": a caption of what is seen.
+    kind: str = "speech"
 
 
 def dump(items: list[Any]) -> list[dict[str, Any]]:

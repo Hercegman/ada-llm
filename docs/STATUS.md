@@ -20,9 +20,9 @@ accounts (see below) or is an open decision.
 
 Next steps, in order:
 
-0. Phase 9: index the machine translated hr subtitles next to the original
-   text (cross-language scene search), then write the 40 to 60 scene search
-   gold queries and measure. Then shots, keyframes, captions.
+0. Phase 9: an embedding model with a longer input than 128 tokens for scene
+   search, English text for Croatian titles, boundary F1 for shots on two
+   hand-marked titles, and an LLM judge for captions.
 1. Decide what the generation gate measures in CI: the hosted model, or a
    lower `answered_rate` for the local one. Today it fails, see the log.
 2. Hosted model: set `ANTHROPIC_API_KEY`, run the generation eval with `--models local,api`.
@@ -139,6 +139,11 @@ Dataset licenses, checked on the source pages:
   LLM stages ran, chrF 56.6 for en to hr subtitles, 4 items indexed into tenant
   `media-demo`. Scene search: 3 of 4 spot checks right, cross-language query
   missed. Numbers in `docs/EVALS.md`.
+- Slice 2: translated subtitles indexed with each scene (cross-language
+  search), shots (ffmpeg scene score), keyframes, captions by the hosted vision
+  model, one search doc per caption, migration 007 (`kind` column), scene
+  search gold set (64 queries) with `eval-search`, and a local viewer
+  (`python -m ada_llm.media view`). Scene search hit@1 0.719, hit@5 0.953.
 
 ### 2026-11-30 (private laptop)
 

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ada media</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e4e4df; --accent:#2f5d8a; --hit:#eef3f8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --panel:#1f1f1d; --ink:#ececea; --mute:#a0a09a; --line:#33332f; --accent:#8db6df; --hit:#24303b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  select, input, button { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:20px; padding:20px 24px; }
+  @media (max-width: 980px) { main { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  video, audio { width:100%; border-radius:8px; background:#000; }
+  audio { background:none; }
+  #now { min-height:3em; margin-top:10px; padding:10px 12px; border-radius:8px; background:var(--hit); font-size:17px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:18px 0 8px; font-weight:600; }
+  .meta { color:var(--mute); font-size:13px; }
+  .kw span { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; margin:2px 4px 2px 0; font-size:13px; }
+  ol.list { list-style:none; margin:0; padding:0; }
+  ol.list li { padding:8px 10px; border-radius:8px; cursor:pointer; display:grid; grid-template-columns:58px 1fr; gap:8px; }
+  ol.list li:hover { background:var(--hit); }
+  ol.list li.on { background:var(--hit); box-shadow:inset 3px 0 0 var(--accent); }
+  .t { font-variant-numeric:tabular-nums; color:var(--accent); font-weight:600; }
+  .small { font-size:13px; color:var(--mute); }
+  #q { width:100%; }
+  .res .title { font-weight:600; }
+  .res .text { font-size:13px; color:var(--mute); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  a { color:var(--accent); }
+  .strip { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; }
+  .strip img { height:64px; border-radius:4px; cursor:pointer; opacity:.85; border:2px solid transparent; }
+  .strip img:hover, .strip img.on { opacity:1; border-color:var(--accent); }
+  .res img { width:100%; border-radius:6px; margin-top:4px; }
+  .tag { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ada media</h1>
+  <select id="item" aria-label="Title"></select>
+  <label class="small">Subtitles <select id="track" aria-label="Subtitles"></select></label>
+</header>
+<main>
+  <section class="panel">
+    <div id="player"></div>
+    <div id="now" aria-live="polite"></div>
+    <h2>Summary</h2>
+    <p id="summary"></p>
+    <div class="kw" id="keywords"></div>
+    <h2 id="shots-head">Shots</h2>
+    <div class="strip" id="shots"></div>
+    <h2>Chapters</h2>
+    <ol class="list" id="chapters"></ol>
+    <p class="meta" id="credit"></p>
+  </section>
+  <aside class="panel">
+    <h2 style="margin-top:0">Search what is said or seen</h2>
+    <form id="search"><input id="q" placeholder="e.g. baka odbija da se pomladi" autocomplete="off"></form>
+    <p class="small">Searches speech and shot captions in every title. Croatian queries also find English scenes through the translated subtitles.</p>
+    <ol class="list res" id="results"></ol>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let items = [], current = null, media = null;
+
+const tc = (s) => {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+};
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
+
+function load(id, seek) {
+  const item = items.find((x) => x.id === id);
+  if (!item) return;
+  if (current !== item) {
+    current = item;
+    $("item").value = id;
+    media = el(item.is_video ? "video" : "audio", { controls: true, preload: "metadata", crossOrigin: "anonymous" });
+    media.src = `/media/${id}`;
+    item.tracks.forEach((t, i) => {
+      media.append(el("track", { kind: "subtitles", label: t.label, srclang: t.lang, src: `/subs/${id}/${t.kind}.${t.lang}.vtt`, default: i === 0 }));
+    });
+    $("player").replaceChildren(media);
+    $("track").replaceChildren(...item.tracks.map((t, i) => el("option", { value: i, textContent: t.label })),
+      el("option", { value: "off", textContent: "off" }));
+    $("summary").textContent = item.summary;
+    $("keywords").replaceChildren(...item.keywords.map((k) => el("span", { textContent: k })));
+    $("chapters").replaceChildren(...item.chapters.map((c) => {
+      const li = el("li", {}, el("span", { className: "t", textContent: tc(c.start) }),
+        el("span", {}, el("div", { textContent: c.title }), el("div", { className: "small", textContent: c.summary })));
+      li.dataset.start = c.start; li.dataset.end = c.end;
+      li.onclick = () => go(c.start);
+      return li;
+    }));
+    $("shots-head").hidden = !item.shots.length;
+    $("shots").replaceChildren(...item.shots.map((s) => {
+      const img = el("img", { src: `/frames/${id}/${s.file}`, alt: s.caption, title: `${tc(s.t)} ${s.caption}`, loading: "lazy" });
+      img.dataset.t = s.t;
+      img.onclick = () => go(s.t);
+      return img;
+    }));
+    $("credit").replaceChildren(item.attribution, " · ", item.license, " · ",
+      el("a", { href: item.page_url, target: "_blank", rel: "noopener", textContent: "source" }));
+    media.addEventListener("loadedmetadata", () => { showTrack($("track").value); if (seek != null) go(seek); }, { once: true });
+    media.addEventListener("timeupdate", tick);
+    showTrack(0);
+  } else if (seek != null) {
+    go(seek);
+  }
+}
+
+function go(t) { if (!media) return; media.currentTime = t; media.play().catch(() => {}); }
+
+function showTrack(value) {
+  if (!media) return;
+  // Video shows the subtitle on the picture; audio only in the line below.
+  const on = current.is_video ? "showing" : "hidden";
+  [...media.textTracks].forEach((t, i) => { t.mode = String(i) === String(value) ? on : "disabled"; });
+  const active = [...media.textTracks].find((t) => t.mode !== "disabled");
+  if (active) active.oncuechange = () => {
+    const cue = active.activeCues && active.activeCues[0];
+    $("now").textContent = cue ? cue.text : "";
+  };
+  if (!active) $("now").textContent = "";
+}
+
+function tick() {
+  const t = media.currentTime;
+  for (const li of $("chapters").children) {
+    li.classList.toggle("on", t >= +li.dataset.start && t < +li.dataset.end);
+  }
+  let last = null;
+  for (const img of $("shots").children) { img.classList.remove("on"); if (+img.dataset.t <= t + 15) last = img; }
+  if (last) last.classList.add("on");
+}
+
+$("item").onchange = (e) => load(e.target.value);
+$("track").onchange = (e) => showTrack(e.target.value);
+$("search").onsubmit = (e) => { e.preventDefault(); search($("q").value.trim()); };
+async function search(q) {
+  if (!q) return;
+  $("results").replaceChildren(el("li", { className: "small", textContent: "Searching..." }));
+  const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+  const hits = res.ok ? await res.json() : [];
+  if (!hits.length) { $("results").replaceChildren(el("li", { className: "small", textContent: res.ok ? "No match." : "Search failed." })); return; }
+  $("results").replaceChildren(...hits.map((h) => {
+    const item = items.find((x) => x.id === h.id);
+    const shot = item && h.kind === "shot" && item.shots.find((s) => s.t >= h.start && s.t <= h.end);
+    const li = el("li", {}, el("span", { className: "t", textContent: tc(h.start) }),
+      el("span", {}, el("div", { className: "title", textContent: h.title }),
+        el("div", { className: "tag", textContent: h.kind === "shot" ? "seen" : "said" }),
+        el("div", { className: "small", textContent: h.chapter }),
+        el("div", { className: "text", textContent: h.text }),
+        ...(shot ? [el("img", { src: `/frames/${h.id}/${shot.file}`, alt: shot.caption })] : [])));
+    li.onclick = () => load(h.id, h.start);
+    return li;
+  }));
+}
+
+(async () => {
+  items = await (await fetch("/api/items")).json();
+  $("item").replaceChildren(...items.map((x) => el("option", { value: x.id, textContent: x.title })));
+  // Links like /?item=tears-of-steel&t=83 or /?q=robot open straight there.
+  const params = new URLSearchParams(location.search);
+  const start = params.get("item") || (items[0] && items[0].id);
+  if (start) load(start, params.has("t") ? +params.get("t") : null);
+  if (params.get("q")) { $("q").value = params.get("q"); search(params.get("q")); }
+})();
+</script>
+</body>
+</html>

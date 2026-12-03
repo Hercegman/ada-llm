@@ -7,13 +7,14 @@ the gateway, so local and hosted models look the same and can be swapped by name
 import json
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx2 as httpx
 
 from ada_llm.chat.budget import Usage
 
-Message = dict[str, str]
+# content is a string, or a list of parts (text and images) for vision models
+Message = dict[str, Any]
 
 
 class LLMError(Exception):

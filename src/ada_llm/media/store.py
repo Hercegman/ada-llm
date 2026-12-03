@@ -86,7 +86,8 @@ async def load_asset(
             )
             await write.executemany(
                 "INSERT INTO media_scenes (asset_id, tenant_id, idx, start_s, end_s, chapter, "
-                "body, embedding_model, embedding) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                "body, kind, embedding_model, embedding) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 [
                     (
                         asset_id,
@@ -96,6 +97,7 @@ async def load_asset(
                         s.end,
                         s.chapter,
                         text,
+                        s.kind,
                         embedder.model,
                         Vector(vector),
                     )
@@ -114,10 +116,11 @@ class SceneHit:
     end_s: float
     chapter: str
     text: str
+    kind: str
     score: float
 
 
-_FIELDS = "s.id, a.source_id, a.title, s.start_s, s.end_s, s.chapter, s.body"
+_FIELDS = "s.id, a.source_id, a.title, s.start_s, s.end_s, s.chapter, s.body, s.kind"
 _SCOPE = "s.tenant_id = %(tenant_id)s AND s.embedding_model = %(model)s"
 
 VECTOR_SQL = f"""
@@ -161,7 +164,7 @@ async def search_scenes(
         await conn.execute("SET LOCAL hnsw.iterative_scan = strict_order")
         for sql, params in ((VECTOR_SQL, {"vector": vector}), (FTS_SQL, {"text": query})):
             cur = await conn.execute(sql, {**scope, **params})
-            lists.append([SceneHit(*row[:7], score=float(row[7])) for row in await cur.fetchall()])
+            lists.append([SceneHit(*row[:8], score=float(row[8])) for row in await cur.fetchall()])
     by_id = {hit.scene_id: hit for hits in lists for hit in hits}
     fused = rrf([[hit.scene_id for hit in hits] for hits in lists], rrf_k)
     out = []

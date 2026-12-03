@@ -143,7 +143,8 @@ class SceneResult(BaseModel):
     end_s: float
     timecode: str = Field(description="Start and end as mm:ss, for citing.")
     chapter: str
-    transcript: str = Field(description="What is said in this part of the video.")
+    kind: str = Field(description="speech: what is said. shot: what is seen in one shot.")
+    transcript: str = Field(description="What is said, or for a shot what is seen.")
     score: float = Field(description="Relevance. Higher is better. Compare within one call only.")
 
 
@@ -368,6 +369,7 @@ def build_server(settings: Settings | None = None) -> MCPServer:
                     end_s=hit.end_s,
                     timecode=f"{timecode(hit.start_s)}-{timecode(hit.end_s)}",
                     chapter=hit.chapter,
+                    kind=hit.kind,
                     transcript=hit.text.split("\n", 1)[-1][:DESCRIPTION_CHARS],
                     score=hit.score,
                 )

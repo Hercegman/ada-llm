@@ -24,6 +24,7 @@ from ada_llm.media.cache import ArtifactStore, RunLog
 from ada_llm.media.fetch import fetch_source
 from ada_llm.media.metrics import chrf, wer
 from ada_llm.media.pipeline import LLM_STAGES, STAGES, MediaConfig, context_for, plan, run
+from ada_llm.media.search_eval import first_relevant, load_gold, summarize
 from ada_llm.media.sources import MediaSource, load_sources
 from ada_llm.media.store import load_asset, search_scenes
 from ada_llm.media.subtitles import parse_srt
@@ -61,6 +62,15 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("--tenant", required=True)
     search.add_argument("--limit", type=int, default=5)
     search.add_argument("query")
+    view = sub.add_parser("view", help="local page: player, subtitles, chapters, search")
+    view.add_argument("--tenant", required=True)
+    view.add_argument("--host", default="127.0.0.1")
+    view.add_argument("--port", type=int, default=8765)
+    gold = sub.add_parser("eval-search", help="score scene search on a gold set")
+    gold.add_argument("--tenant", required=True)
+    gold.add_argument("--gold", default="evals/gold/scenes.jsonl")
+    gold.add_argument("--k", type=int, default=5)
+    gold.add_argument("--misses", action="store_true", help="print the queries that missed")
     return parser
 
 
@@ -176,6 +186,26 @@ async def _search(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+async def _eval_search(settings: Settings, args: argparse.Namespace) -> int:
+    embedder = make_embedder(settings, settings.media_embedding_model)
+    gold = load_gold(args.gold)
+    ranks: dict[str, tuple[str, int | None]] = {}
+    async with await psycopg.AsyncConnection.connect(settings.database_url) as conn:
+        tenant_id = await find_tenant(conn, args.tenant)
+        if tenant_id is None:
+            raise SystemExit(f"unknown tenant {args.tenant!r}")
+        for row in gold:
+            hits = await search_scenes(conn, tenant_id, row.query, embedder=embedder, top_k=args.k)
+            rank = first_relevant(row, [(h.source_id, h.start_s, h.end_s) for h in hits])
+            ranks[row.id] = (row.type, rank)
+            if args.misses and rank != 1:
+                top = f"{hits[0].source_id} {timecode(hits[0].start_s)}" if hits else "nothing"
+                print(f"{row.id} [{row.type}] rank={rank} {row.query!r} -> {top}")
+    for name, scores in summarize(ranks, args.k).items():
+        print(json.dumps({"group": name, **scores}))
+    return 0
+
+
 def _status(settings: Settings, items: list[MediaSource]) -> int:
     runs = RunLog(Path(settings.media_dir))
     for source in items:
@@ -243,6 +273,17 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     if args.command == "search":
         return asyncio.run(_search(settings, args))
+    if args.command == "view":
+        import uvicorn
+
+        from ada_llm.media.viewer import build_app
+
+        app = build_app(settings, args.tenant, _config(settings, args))
+        print(f"open http://{args.host}:{args.port}")
+        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        return 0
+    if args.command == "eval-search":
+        return asyncio.run(_eval_search(settings, args))
     items = _select(load_sources(args.sources or settings.media_sources), args.ids)
     if args.command == "fetch":
         for source in items:

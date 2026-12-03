@@ -215,19 +215,32 @@ stage, 52 s wall clock, about 21k input and 9k output tokens (under 0.01 USD).
 | Chapters | 5, 11, 4 and 4 per item, titles match the content on manual review |
 | Summaries | Croatian items summarised in Croatian, correct on manual review |
 
-Scene search, tenant `media-demo`, 52 scenes. Spot check, not a gold set:
+### Scene search gold set
 
-| Query | Top hit | Right? |
-|---|---|---|
-| baka odbija da se pomladi | Šuma Striborova 17:39, "Stribor nudi pomlađivanje, baka odbija" | yes |
-| talijanski oficiri u logoru | Milanović speech 02:49, chapter on Italian officers | yes |
-| robot hand nightmare | Tears of Steel 00:00, "Tom and Celia argue over robot hand" | yes |
-| odbrojavanje prije lansiranja (hr query, en film) | Milanović speech | no |
+`evals/gold/scenes.jsonl`: 64 queries with the title and time range of the
+answer. A hit counts when its title matches and its time range overlaps.
+Types: lexical (words that are spoken), paraphrase, cross (Croatian query,
+English film, and the reverse), visual (what is seen). Hand written by reading
+the transcripts and captions, so it is small and has the author's bias.
 
-The cross-language miss: the film is indexed with its English speech only, and
-the multilingual MiniLM does not bridge "odbrojavanje" to "countdown" well
-enough to beat Croatian scenes. Next: index the machine translated hr
-subtitles next to the original text, then measure on a gold set.
+```bash
+uv run python -m ada_llm.media eval-search --tenant media-demo --misses
+```
+
+| Index | all hit@1 | all hit@5 | MRR@5 | cross hit@5 | visual hit@1 |
+|---|---|---|---|---|---|
+| speech only, no translation (52 queries) | 0.596 | 0.846 | 0.683 | 0.375 | - |
+| speech + translated subtitles (52 queries) | 0.654 | 0.923 | 0.750 | 1.000 | - |
+| + captions appended to speech windows (64 queries) | 0.562 | 0.844 | 0.672 | 0.875 | 0.417 |
+| + captions as separate shot docs (64 queries) | **0.719** | **0.953** | **0.795** | 0.875 | **0.833** |
+
+- The translation is what makes cross-language search work: cross hit@5 from
+  0.375 to 1.0 on the same queries.
+- Remaining misses: a name the ASR misspelled (Pahor), an English query on a
+  Croatian title (no English text is indexed for Croatian speech), paraphrases
+  that share no words with the story text.
+- Next: an embedding model with a longer input than 128 tokens, and English
+  text for Croatian titles.
 
 ## Latency on the laptop CPU
 
