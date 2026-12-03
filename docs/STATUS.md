@@ -15,10 +15,14 @@ accounts (see below) or is an open decision.
 | 5 MCP, agent | done | Claude Code answered through the three tools. Agent loop ran with the local model: right tools, right title |
 | 6 Ada-mini | prepared | Dataset builder and notebook written. Nothing trained |
 | 7 BFF, tenancy | done | 64 BFF tests, live login and chat through the BFF, row-level security and red-team tests |
+| 9 Media enrichment | slice 1 built | Speech stages ran on 4 titles. Croatian WER 0.126, see `docs/EVALS.md`. LLM stages and DB index not run yet |
 | 8 Kubernetes, ship | done except publishing | Whole stack ran on kind: 7 workloads ready, login, search and a chat answer through the cluster |
 
 Next steps, in order:
 
+0. Phase 9: index the machine translated hr subtitles next to the original
+   text (cross-language scene search), then write the 40 to 60 scene search
+   gold queries and measure. Then shots, keyframes, captions.
 1. Decide what the generation gate measures in CI: the hosted model, or a
    lower `answered_rate` for the local one. Today it fails, see the log.
 2. Hosted model: set `ANTHROPIC_API_KEY`, run the generation eval with `--models local,api`.
@@ -112,6 +116,29 @@ Dataset licenses, checked on the source pages:
 - Langfuse is fed through OTLP, not its SDK. Prompt versions live in the repo.
 
 ## Log
+
+### 2026-12-03 (work laptop)
+
+- Phase 9, slice 1 (speech): `src/ada_llm/media/`, docs in `docs/MEDIA.md`
+  section 0. Stages probe, asr, subtitles, translate, chapters, summary,
+  scenes with a stage cache keyed by file hash, config and upstream keys.
+  `python -m ada_llm.media fetch|run|status|eval|index|search`.
+- Sources: Tears of Steel (official en and hr subtitles), Šuma Striborova
+  (LibriVox, Wikisource text as the WER reference), two Croatian speeches
+  from Wikimedia Commons. All licenses in `media/sources.toml`.
+- Migration `006_media.sql`: media tables with RLS. MCP tools `find_scene`,
+  `get_chapters`. Scene search has its own multilingual embedding model.
+- faster-whisper 1.2.1 breaks with PyAV 19 (`metadata_errors` argument
+  removed). Pinned `av<16` in the `media` extra.
+- VAD off by default: it dropped speech under music. Numbers in `docs/EVALS.md`.
+- Bootstrapped this laptop: database up, migrations applied, integration tests
+  59 passed (media ones included). `bootstrap.sh` runs a plain `uv sync`,
+  which removes the `media` extra: run `uv sync --extra media` after it.
+- Later the same day: hosted key set, gateway up (`docker compose --profile llm up
+  -d --no-deps gateway`, the local model file is missing on this laptop). All
+  LLM stages ran, chrF 56.6 for en to hr subtitles, 4 items indexed into tenant
+  `media-demo`. Scene search: 3 of 4 spot checks right, cross-language query
+  missed. Numbers in `docs/EVALS.md`.
 
 ### 2026-11-30 (private laptop)
 

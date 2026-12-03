@@ -29,14 +29,22 @@ from ada_llm import audit, auth
 from ada_llm.api.deps import request_dsn, tenant_connection
 from ada_llm.auth import TenantContext
 from ada_llm.config import Settings, get_settings
+from ada_llm.media.store import search_scenes
+from ada_llm.media.types import timecode
 from ada_llm.retrieval.models import Embedder, Reranker
-from ada_llm.retrieval.runtime import default_embedder, default_reranker, search_config
+from ada_llm.retrieval.runtime import (
+    default_embedder,
+    default_media_embedder,
+    default_reranker,
+    search_config,
+)
 from ada_llm.retrieval.search import search
 
 INSTRUCTIONS = (
     "Tools for one streaming catalogue (films and series). Start with search_catalogue. "
     "Use the source_id values it returns for get_title and recommend. Only state facts "
-    "that a tool returned, and cite titles by name."
+    "that a tool returned, and cite titles by name. For a moment inside a video, use "
+    "find_scene and cite the title with its time range; get_chapters gives the outline."
 )
 SNIPPET_CHARS = 400
 DESCRIPTION_CHARS = 2500
@@ -53,9 +61,13 @@ class Dependencies:
         self.embedder: Embedder | None = None
         self.reranker: Reranker | None = None
         self.strategy: str | None = None
+        self.media_embedder: Embedder | None = None
 
     def get_embedder(self) -> Embedder:
         return self.embedder or default_embedder()
+
+    def get_media_embedder(self) -> Embedder:
+        return self.media_embedder or default_media_embedder()
 
     def get_reranker(self) -> Reranker:
         return self.reranker or default_reranker()
@@ -122,6 +134,42 @@ class TitleDetails(BaseModel):
 class Recommendations(BaseModel):
     based_on: str
     results: list[TitleHit]
+
+
+class SceneResult(BaseModel):
+    source_id: str = Field(description="Id of the video, for get_chapters.")
+    title: str
+    start_s: float
+    end_s: float
+    timecode: str = Field(description="Start and end as mm:ss, for citing.")
+    chapter: str
+    transcript: str = Field(description="What is said in this part of the video.")
+    score: float = Field(description="Relevance. Higher is better. Compare within one call only.")
+
+
+class SceneSearch(BaseModel):
+    query: str
+    results: list[SceneResult]
+
+
+class ChapterInfo(BaseModel):
+    start_s: float
+    end_s: float
+    timecode: str
+    title: str
+    summary: str
+
+
+class VideoOutline(BaseModel):
+    source_id: str
+    title: str
+    language: str
+    duration_s: float
+    summary: str
+    keywords: list[str]
+    license: str
+    attribution: str = Field(description="Credit line that must accompany any reuse.")
+    chapters: list[ChapterInfo]
 
 
 def build_server(settings: Settings | None = None) -> MCPServer:
@@ -285,6 +333,92 @@ def build_server(settings: Settings | None = None) -> MCPServer:
                     )
             await audit.finish(conn, audit_id, outcome=f"{len(results)} hits")
         return Recommendations(based_on=seed[1], results=results)
+
+    @server.tool()
+    async def find_scene(
+        query: Annotated[
+            str,
+            Field(
+                min_length=2,
+                max_length=300,
+                description="What happens or is said in the moment, in any language.",
+            ),
+        ],
+        limit: Annotated[int, Field(ge=1, le=10, description="How many scenes to return.")] = 3,
+    ) -> SceneSearch:
+        """Find moments inside videos by what is said in them or by chapter topic.
+
+        Returns time ranges with the transcript of each. Cite as: Title [mm:ss-mm:ss].
+        An empty list means no enriched video covers the topic.
+        """
+        context = current_tenant()
+        async with await tenant_connection(deps.settings, context.tenant_id) as conn:
+            audit_id = await audit.start(conn, context, "mcp:find_scene", query)
+            hits = await search_scenes(
+                conn, context.tenant_id, query, embedder=deps.get_media_embedder(), top_k=limit
+            )
+            await audit.finish(conn, audit_id, outcome=f"{len(hits)} hits")
+        return SceneSearch(
+            query=query,
+            results=[
+                SceneResult(
+                    source_id=hit.source_id,
+                    title=hit.title,
+                    start_s=hit.start_s,
+                    end_s=hit.end_s,
+                    timecode=f"{timecode(hit.start_s)}-{timecode(hit.end_s)}",
+                    chapter=hit.chapter,
+                    transcript=hit.text.split("\n", 1)[-1][:DESCRIPTION_CHARS],
+                    score=hit.score,
+                )
+                for hit in hits
+            ],
+        )
+
+    @server.tool()
+    async def get_chapters(
+        source_id: Annotated[
+            str,
+            Field(min_length=1, max_length=64, description="A source_id from find_scene."),
+        ],
+    ) -> VideoOutline:
+        """Get the summary, keywords, license and chapter list of one video."""
+        context = current_tenant()
+        async with await tenant_connection(deps.settings, context.tenant_id) as conn:
+            audit_id = await audit.start(conn, context, "mcp:get_chapters", source_id)
+            cur = await conn.execute(
+                "SELECT id, source_id, title, language, duration_s, summary, keywords, license, "
+                "attribution FROM media_assets WHERE tenant_id = %s AND source_id = %s",
+                (context.tenant_id, source_id),
+            )
+            asset = await cur.fetchone()
+            chapters = []
+            if asset is not None:
+                cur = await conn.execute(
+                    "SELECT start_s, end_s, title, summary FROM media_chapters "
+                    "WHERE asset_id = %s ORDER BY idx",
+                    (asset[0],),
+                )
+                chapters = await cur.fetchall()
+            await audit.finish(conn, audit_id, outcome="found" if asset else "not_found")
+        if asset is None:
+            raise ToolError(
+                f"No video with source_id {source_id!r}. Call find_scene and use a source_id "
+                "from its results."
+            )
+        return VideoOutline(
+            **dict(zip(list(VideoOutline.model_fields)[:8], asset[1:], strict=True)),
+            chapters=[
+                ChapterInfo(
+                    start_s=start,
+                    end_s=end,
+                    timecode=f"{timecode(start)}-{timecode(end)}",
+                    title=title,
+                    summary=summary,
+                )
+                for start, end, title, summary in chapters
+            ],
+        )
 
     return server
 

@@ -13,6 +13,7 @@ uv run python -m ada_llm.evals.injection --input-only   # guardrail patterns, no
 uv run python -m ada_llm.evals.injection                # whole pipeline, needs `make llm`
 uv run python -m ada_llm.evals.generation --strict      # answers, needs `make llm`
 uv run python -m ada_llm.evals.generation --prompts v1,v2   # offline A/B
+uv run python -m ada_llm.media eval                     # ASR WER, subtitle translation chrF
 ```
 
 Reports are written to `artifacts/` (ignored by git). Results worth keeping
@@ -168,6 +169,65 @@ Verdict: no clear winner, `v1` stays the default.
 - Neither prompt passes the gate with this model. The next comparison that
   matters is model against model: hosted, and Ada-mini after fine-tuning.
 - This run was made while the UI was in use, so the times are upper bounds.
+
+## Speech recognition, 2026-12-03
+
+faster-whisper, int8, beam 5, work laptop CPU (12 threads). WER: lower is
+better. Real time factor (RTF): processing time divided by media length.
+
+Model and VAD choice, Tears of Steel (12 min film, 335 reference words from
+the official English subtitles):
+
+| Model | VAD | WER | RTF |
+|---|---|---|---|
+| small | on | 0.403 | 0.03 |
+| large-v3-turbo | on | 0.367 | 0.12 |
+| small | off | 0.325 | 0.14 |
+| large-v3-turbo | off | 0.322 | 0.34 |
+
+VAD dropped 12 of 76 subtitle lines in the action scenes: speech under loud
+music looks like no speech. VAD is now off by default (`ADA_ASR_VAD`). On this
+film the larger model barely helps, so `small` is a fair choice for English
+when speed matters.
+
+Pipeline run, `large-v3-turbo`, VAD off:
+
+| Item | Language | Reference | Ref words | WER | RTF |
+|---|---|---|---|---|---|
+| Tears of Steel | en | official subtitles | 335 | 0.287 | 0.47 |
+| Šuma Striborova (LibriVox) | hr | book text, Wikisource | 2708 | 0.126 | 0.59 |
+
+- The film WER is pessimistic: official subtitles shorten lines, and shouts
+  and overlapping dialogue are hard. Two runs with the same settings gave
+  0.322 and 0.287: decoding falls back to sampling on hard segments.
+- The Croatian WER counts the LibriVox intro and outro as errors, and the
+  reader may follow a different edition. Most remaining errors are word
+  boundaries and old spellings ("dokle gotu" for "dokle god u").
+
+## Media enrichment with the hosted model, 2026-12-03
+
+Model `api` (claude-haiku-5-5) through the gateway. All four items, every LLM
+stage, 52 s wall clock, about 21k input and 9k output tokens (under 0.01 USD).
+
+| Check | Result |
+|---|---|
+| Subtitle translation en to hr, chrF against the official hr subtitles (Tears of Steel) | 56.6 |
+| Chapters | 5, 11, 4 and 4 per item, titles match the content on manual review |
+| Summaries | Croatian items summarised in Croatian, correct on manual review |
+
+Scene search, tenant `media-demo`, 52 scenes. Spot check, not a gold set:
+
+| Query | Top hit | Right? |
+|---|---|---|
+| baka odbija da se pomladi | Šuma Striborova 17:39, "Stribor nudi pomlađivanje, baka odbija" | yes |
+| talijanski oficiri u logoru | Milanović speech 02:49, chapter on Italian officers | yes |
+| robot hand nightmare | Tears of Steel 00:00, "Tom and Celia argue over robot hand" | yes |
+| odbrojavanje prije lansiranja (hr query, en film) | Milanović speech | no |
+
+The cross-language miss: the film is indexed with its English speech only, and
+the multilingual MiniLM does not bridge "odbrojavanje" to "countdown" well
+enough to beat Croatian scenes. Next: index the machine translated hr
+subtitles next to the original text, then measure on a gold set.
 
 ## Latency on the laptop CPU
 

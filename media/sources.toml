@@ -1,0 +1,55 @@
+# Public media for Phase 9. Media files are downloaded by
+# `uv run python -m ada_llm.media fetch`, never committed.
+# Every item: license checked on its page, attribution text as required.
+
+[[item]]
+id = "tears-of-steel"
+title = "Tears of Steel"
+year = 2012
+language = "en"
+page_url = "https://mango.blender.org/"
+media_url = "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov"
+license = "CC BY 3.0"
+attribution = "(CC) Blender Foundation | mango.blender.org"
+# Official subtitles: English is the reference for ASR word error rate,
+# Croatian is the human reference for subtitle translation.
+[item.subtitles]
+en = "https://download.blender.org/demo/movies/ToS/subtitles/TOS-en.srt"
+hr = "https://download.blender.org/demo/movies/ToS/subtitles/TOS-Croatian.srt"
+
+[[item]]
+id = "suma-striborova"
+title = "Šuma Striborova (Priče iz davnine)"
+year = 1916
+language = "hr"
+page_url = "https://librivox.org/price-iz-davnine-by-ivana-brlic-mazuranic/"
+media_url = "https://archive.org/download/prieizdavnine_1903_librivox/prieizdavnine_05_mazuranic_64kb.mp3"
+license = "Public domain (LibriVox recording; text by Ivana Brlić-Mažuranić, died 1938)"
+attribution = "LibriVox recording, read by Josip B., public domain"
+# The book text, for word error rate. The reader may differ slightly from this edition.
+[item.transcripts]
+hr = [
+  "https://hr.wikisource.org/w/index.php?title=%C5%A0uma_Striborova/I&action=raw",
+  "https://hr.wikisource.org/w/index.php?title=%C5%A0uma_Striborova/II&action=raw",
+  "https://hr.wikisource.org/w/index.php?title=%C5%A0uma_Striborova/III&action=raw",
+]
+
+[[item]]
+id = "govor-milanovic-rab-2023"
+title = "Govor Zorana Milanovića, 80. obljetnica oslobođenja logora Rab"
+year = 2023
+language = "hr"
+page_url = "https://commons.wikimedia.org/wiki/File:Govor_Zorana_Milanovi%C4%87a_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm"
+media_url = "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8d/Govor_Zorana_Milanovi%C4%87a_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm/Govor_Zorana_Milanovi%C4%87a_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm.480p.vp9.webm"
+license = "CC BY 3.0"
+attribution = "ZZB NOB Slovenije, CC BY 3.0, via Wikimedia Commons"
+
+[[item]]
+id = "govor-habulin-rab-2023"
+title = "Govor Franje Habulina, 80. obljetnica oslobođenja logora Rab"
+year = 2023
+language = "hr"
+page_url = "https://commons.wikimedia.org/wiki/File:Govor_Franja_Habulina_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm"
+media_url = "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/ea/Govor_Franja_Habulina_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm/Govor_Franja_Habulina_ob_80._obletnici_osvoboditve_koncentracijskega_tabori%C5%A1%C4%8Da_Rab.webm.480p.vp9.webm"
+license = "CC BY 3.0"
+attribution = "ZZB NOB Slovenije, CC BY 3.0, via Wikimedia Commons"

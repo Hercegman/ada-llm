@@ -1,6 +1,46 @@
 # Ada media enrichment: architecture
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
+
+## 0. Built so far (slice 1, 2026-12-03)
+
+Speech first, vision later. The slice covers what newsroom work needs:
+transcripts, chapters, summaries, subtitles and translated subtitles, plus scene
+search.
+
+| Stage | Built | Notes |
+|---|---|---|
+| fetch | yes | `media/sources.toml`, license manifest, reference subtitles and texts |
+| probe | yes | ffprobe |
+| asr | yes | faster-whisper, int8, CPU |
+| subtitles | yes | SRT and WebVTT: 2 lines of 42 characters, 1 to 7 s per cue |
+| translate | yes, not run | LLM, batches of 40 cues, timing copied, line count validated |
+| chapters | yes, not run | LLM, JSON validated, one retry with the error |
+| summary | yes, not run | LLM, summary and keywords from the chapters |
+| scenes | yes | 45 to 60 s windows cut at pauses, with chapter title |
+| index, search | yes, not run against the database | `media_*` tables with RLS, hybrid search |
+| MCP | yes | `find_scene`, `get_chapters` |
+| shots, keyframes, captions | no | next slice |
+
+Deviations from the plan below:
+
+- Stage state is on disk: artifacts in `data/media/<id>/artifacts/`, events in
+  `runs.jsonl`. Postgres holds only what the request path reads. The cache key
+  rules are as planned.
+- Two stages added: `subtitles` and `translate`. Translation is scored with chrF
+  against the human Croatian subtitles of Tears of Steel.
+- Scene search uses its own multilingual embedding model and the `simple`
+  full-text config, because the media tenant has Croatian content.
+
+```bash
+uv sync --extra media
+uv run python -m ada_llm.media fetch
+uv run python -m ada_llm.media run --until subtitles     # no model needed
+uv run python -m ada_llm.media run                       # needs the gateway
+uv run python -m ada_llm.media eval
+uv run python -m ada_llm.media index --tenant media-demo
+uv run python -m ada_llm.media search --tenant media-demo "robot attacks the church"
+```
 
 ## 1. Why
 
@@ -21,6 +61,8 @@ Media is never committed.
 
 | Source | License | Why |
 |---|---|---|
+| LibriVox, Croatian recordings (Šuma Striborova) | Public domain | Croatian speech, book text on Wikisource as the WER reference |
+| Wikimedia Commons, Croatian speeches (CC BY via YouTube) | CC BY 3.0 | Croatian news style speech |
 | Blender open movies (Sintel, Tears of Steel, Big Buck Bunny, Spring, Charge) | CC BY | High quality, official subtitles exist for some of them, so ASR can be scored |
 | Internet Archive, Prelinger Archives | Public domain | Lots of narrated speech, good for ASR and chapters |
 | Internet Archive, public domain feature films | Public domain (check each item) | Long-form, real dialogue |

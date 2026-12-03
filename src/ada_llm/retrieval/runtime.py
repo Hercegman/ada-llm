@@ -50,3 +50,10 @@ def default_embedder() -> Embedder:
 @lru_cache
 def default_reranker() -> Reranker:
     return make_reranker(get_settings())
+
+
+@lru_cache
+def default_media_embedder() -> Embedder:
+    """Scene search is multilingual, so it uses its own model."""
+    settings = get_settings()
+    return make_embedder(settings, settings.media_embedding_model)

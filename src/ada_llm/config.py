@@ -77,6 +77,22 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: str = "localhost:8000,127.0.0.1:8000,localhost:*,127.0.0.1:*"
     mcp_allowed_origins: str = "http://localhost:8000,http://127.0.0.1:8000"
 
+    # Media enrichment (Phase 9). See docs/MEDIA.md.
+    media_dir: str = "data/media"
+    media_sources: str = "media/sources.toml"
+    media_user_agent: str = "ada-media-fetch/0.1 (https://github.com/Hercegman/ada-llm)"
+    asr_model: str = "large-v3-turbo"  # a faster-whisper model name
+    asr_threads: int = 0  # 0 lets CTranslate2 pick
+    asr_beam_size: int = 5
+    # Voice activity detection skips silence, but on films it also drops speech
+    # under loud music. Measured on Tears of Steel: see docs/STATUS.md.
+    asr_vad: bool = False
+    whisper_cache_dir: str = "models/whisper"
+    media_llm_model: str = "api"  # a model_name from gateway/config.yaml
+    media_translate_to: str = "hr"  # comma separated language codes
+    # Scene search is multilingual, so it has its own embedding model (384 dims).
+    media_embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
     # Uploads. Local directory by default, any S3-compatible service when an endpoint is set.
     uploads_dir: str = "data/uploads"
     max_upload_bytes: int = 50_000_000

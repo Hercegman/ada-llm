@@ -83,7 +83,13 @@ def test_tools_are_listed_with_typed_schemas(tenant):
             return (await client.list_tools()).tools
 
     tools = {tool.name: tool for tool in asyncio.run(run())}
-    assert set(tools) == {"search_catalogue", "get_title", "recommend"}
+    assert set(tools) == {
+        "search_catalogue",
+        "get_title",
+        "recommend",
+        "find_scene",
+        "get_chapters",
+    }
     search = tools["search_catalogue"].input_schema
     assert search["required"] == ["query"]
     assert search["properties"]["limit"]["maximum"] == 10

@@ -162,7 +162,8 @@ Read these numbers with care:
   are written but not verified against the real services.
 - Kubernetes ran on a local kind cluster only. The sync CronJob failed once at
   startup and was not watched through a later run.
-- Media enrichment (Phase 9) is planned, not started: [docs/MEDIA.md](docs/MEDIA.md).
+- Media enrichment (Phase 9): speech stages built and measured, LLM stages and
+  scene search not yet run end to end: [docs/MEDIA.md](docs/MEDIA.md).
 - No hosted demo and no demo video.
 
 The full list, with open decisions: [docs/STATUS.md](docs/STATUS.md).

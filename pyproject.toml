@@ -25,6 +25,12 @@ dependencies = [
     "minio>=7.2",
 ]
 
+[project.optional-dependencies]
+media = [
+    "av<16",
+    "faster-whisper>=1.2.1",
+]
+
 [dependency-groups]
 dev = [
     "httpx2>=2.16.2",
